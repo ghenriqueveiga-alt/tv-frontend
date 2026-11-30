@@ -2208,6 +2208,15 @@ export class Grade implements OnInit, OnDestroy {
     }, 60);
   }
 
+  /** Clique na linha da lista: leva a grade até o slot/dia dela, sem sair da
+   *  grade (o ▶ ao lado é quem abre o ao-vivo). */
+  focarLinha(linha: LinhaItem): void {
+    if (linha.diaIdx === null) return;
+    this.linhasPainel.set(false);
+    this.scrollParaSlot(linha.slot ?? '', linha.diaIdx);
+    setTimeout(() => this.cdr.detectChanges(), 0);
+  }
+
   /** Abre a rota daquele episódio com a linha já ativa — a tela é a mesma do
    *  ao-vivo de hoje (player, cards Agora/A seguir, chat, controles). */
   assistirLinha(linha: LinhaItem): void {

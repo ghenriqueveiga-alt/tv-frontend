@@ -55,12 +55,15 @@
                 <p class="linhas-vazio">Nenhuma linha ainda. Clique em 🎲 para criar a primeira.</p>
               }
               @for (linha of linhaService.linhas(); track linha.id) {
-                <div class="linha-item" [class.ativa]="linhaService.ativaId() === linha.id">
+                <div class="linha-item" [class.ativa]="linhaService.ativaId() === linha.id"
+                     (click)="focarLinha(linha)" title="Ir até esta linha na grade">
                   <span class="linha-dot" [style.background]="linha.cor"></span>
                   <span class="linha-nome" [title]="linha.nome">{{ linha.nome }}</span>
-                  <button type="button" class="linha-assistir" (click)="assistirLinha(linha)"
+                  <button type="button" class="linha-assistir"
+                          (click)="$event.stopPropagation(); assistirLinha(linha)"
                           title="Abrir o ao-vivo deste episódio">▶</button>
-                  <button type="button" class="linha-remover" (click)="removerLinha(linha)"
+                  <button type="button" class="linha-remover"
+                          (click)="$event.stopPropagation(); removerLinha(linha)"
                           title="Remover linha">&times;</button>
                 </div>
               }

@@ -175,8 +175,10 @@
 .linhas-vazio { font-size: 11px; color: var(--g-text-muted); padding: 6px 0; }
 .linha-item {
   display: flex; align-items: center; gap: 8px; padding: 6px 4px;
-  border-top: 1px solid var(--g-border);
+  border-top: 1px solid var(--g-border); cursor: pointer; border-radius: 8px;
+  transition: background .12s ease;
 }
+.linha-item:hover { background: var(--g-hover); }
 .linha-item.ativa { background: var(--g-hover); border-radius: 8px; }
 .linha-dot { width: 10px; height: 10px; border-radius: 999px; flex-shrink: 0; box-shadow: 0 0 0 1px rgba(0,0,0,.15); }
 .linha-nome { flex: 1; min-width: 0; font-size: 11px; font-weight: 600; color: var(--g-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
