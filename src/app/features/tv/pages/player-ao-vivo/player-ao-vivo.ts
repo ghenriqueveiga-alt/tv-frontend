@@ -963,18 +963,18 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
     const multiSlotOffset = slotIdx > 0 ? slotIdx * 30 * 60 : 0;
     const elapsedFromFirst = currentTotalSeconds - (blocoTotalSeconds - multiSlotOffset);
     let seekBase: number;
-    if (overrideSlot && overrideSlot !== blocoStart) {
-      const [oh, om] = overrideSlot.split(':').map(Number);
-      const overrideSeconds = oh * 3600 + om * 60;
-      const slotMinutes = (om < 30) ? 0 : 30;
-      const slotIdx2 = (oh * 60 + slotMinutes) / 30 - (bh * 60 + bm) / 30;
-      seekBase = slotIdx2 * 30 * 60 + (om % 30) * 60 + multiSlotOffset;
-    } else if (this.linhaService.slot()) {
+    if (this.linhaService.slot()) {
       // Player obedece a posição da linha vermelha dentro do slot de 30 min.
       // Se a linha está em 20:15, o vídeo começa aos 15 min; se está em 20:00,
       // começa aos 0 min. Antes o player sempre entrava no 0:00 do episódio,
       // ignorando onde a linha estava marcada na grade.
       const [oh, om] = this.linhaService.slot()!.split(':').map(Number);
+      const slotMinutes = (om < 30) ? 0 : 30;
+      const slotIdx2 = (oh * 60 + slotMinutes) / 30 - (bh * 60 + bm) / 30;
+      seekBase = slotIdx2 * 30 * 60 + (om % 30) * 60 + multiSlotOffset;
+    } else if (overrideSlot && overrideSlot !== blocoStart) {
+      const [oh, om] = overrideSlot.split(':').map(Number);
+      const overrideSeconds = oh * 3600 + om * 60;
       const slotMinutes = (om < 30) ? 0 : 30;
       const slotIdx2 = (oh * 60 + slotMinutes) / 30 - (bh * 60 + bm) / 30;
       seekBase = slotIdx2 * 30 * 60 + (om % 30) * 60 + multiSlotOffset;
