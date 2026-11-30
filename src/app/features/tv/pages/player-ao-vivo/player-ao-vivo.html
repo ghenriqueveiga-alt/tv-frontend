@@ -91,8 +91,6 @@
           }
 
         @if (freeGapActive) {
-          @let prox = blocoProximoSlate;
-          @let gap = freeGapSec;
           <div class="free-countdown-overlay">
             <div class="tv-scroll">
               <span class="text-5xl block mb-2">⏳</span>
@@ -103,30 +101,7 @@
               } @else {
                 <p class="text-sm text-gray-400 uppercase tracking-widest font-semibold">Tempo livre</p>
                 <p class="text-4xl font-mono font-bold text-yellow-400 my-1">{{ formatTime(tempoLivreSec) }}</p>
-                <p class="text-xs text-gray-500 slate-gap-hint">fim do bloco atual + início do próximo</p>
               }
-              <div class="slate slate-next">
-                <p class="slate-kicker">A seguir</p>
-                @if (prox) {
-                  <p class="slate-title">{{ prox.aPrograma?.aNome }} <span class="slate-hora">{{ prox.aHorario?.substring(0, 5) }}</span></p>
-                } @else {
-                  <p class="slate-title">Fim da grade de hoje</p>
-                }
-                @if (episodioProximoSlate; as ep) {
-                  <p class="slate-ep">
-                    @if (ep.aTemporada) {
-                      <span class="font-mono font-bold">T{{ ep.aTemporada.toString().padStart(2, '0') }}</span>
-                    }
-                    @if (ep.aNumero) {
-                      <span class="font-mono font-bold">E{{ ep.aNumero.toString().padStart(2, '0') }}</span>
-                    }
-                    @if (ep.aTitulo) {
-                      <span class="ml-1">{{ ep.aTitulo }}</span>
-                    }
-                  </p>
-                }
-                <p class="slate-sub"><span class="font-mono font-bold text-yellow-300">{{ formatTime(gap) }}</span> de intervalo antes de <span class="font-bold text-white">{{ prox?.aPrograma?.aNome ?? '' }}</span> começar</p>
-              </div>
             </div>
           </div>
         } @else if (!videoUrl()) {

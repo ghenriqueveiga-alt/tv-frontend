@@ -648,7 +648,7 @@ app-tv-chat.chat-mobile { display: none; }
   text-align: right;
 }
 
-/* ============ SLATES ============ */
+/* ============ INTERVALO / TEMPO LIVRE ============ */
 
 .free-countdown-overlay {
   position: absolute;
@@ -749,66 +749,6 @@ app-tv-chat.chat-mobile { display: none; }
   background: #3b82f6;
 }
 
-.slate {
-  margin: 1rem auto 0;
-  max-width: 28rem;
-  width: 100%;
-  border-radius: 0.75rem;
-  padding: 0.875rem 1.25rem;
-  border: 1px solid #374151;
-  background: linear-gradient(180deg, rgba(31, 41, 55, 0.92), rgba(17, 24, 39, 0.92));
-  text-align: center;
-  align-self: center;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-}
-
-.slate-next {
-  border-color: rgba(148, 163, 184, 0.28);
-}
-
-.slate-kicker {
-  font-size: 0.65rem;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  font-weight: 700;
-  color: #9ca3af;
-}
-
-.slate-next .slate-kicker {
-  color: #e5e7eb;
-}
-
-.slate-title {
-  font-size: 1.125rem;
-  font-weight: 800;
-  color: #fff;
-  margin-top: 0.25rem;
-}
-
-.slate-hora {
-  font-size: 0.75rem;
-  font-weight: 400;
-  font-family: monospace;
-  color: #9ca3af;
-  margin-left: 0.375rem;
-}
-
-.slate-ep {
-  font-size: 0.75rem;
-  color: #d1d5db;
-  margin-top: 0.25rem;
-}
-
-.slate-sub {
-  font-size: 0.85rem;
-  color: #e5e7eb;
-  margin-top: 0.5rem;
-  line-height: 1.5;
-}
-
 /* ============ CONTROLS ============ */
 
 .live-controls {
@@ -856,9 +796,8 @@ app-tv-chat.chat-mobile { display: none; }
   .live-controls { padding: 0.375rem 0.5rem; }
   .live-volume { width: 3rem; }
 
-  /* Slate de tempo livre no celular: tela com aspect 1.8 (~200px) —
-     compacta o conteúdo, esconde o OSD (sobrepunha o hourglass) e reserva
-     espaço embaixo para a barra de controles não cobrir o "A seguir". */
+  /* Tempo livre no celular: tela com aspect 1.8 (~200px) — compacta o
+     contador, esconde o OSD e reserva espaço para a barra de controles. */
   .free-countdown-overlay { padding: 0.5rem 0.75rem 3.75rem; }
   .tv-screen:has(.free-countdown-overlay) .osd-top { display: none; }
   .free-countdown-overlay .tv-scroll > span {
@@ -866,20 +805,6 @@ app-tv-chat.chat-mobile { display: none; }
     margin-bottom: 0.25rem;
   }
   .free-countdown-overlay .text-4xl { font-size: 1.5rem; }
-  .free-countdown-overlay .slate {
-    margin-top: 0.5rem;
-    padding: 0.5rem 0.75rem;
-    border-radius: 0.625rem;
-  }
-  .free-countdown-overlay .slate-title { font-size: 0.9rem; }
-  .free-countdown-overlay .slate-ep { font-size: 0.65rem; }
-  .free-countdown-overlay .slate-sub {
-    font-size: 0.7rem;
-    margin-top: 0.25rem;
-    line-height: 1.35;
-  }
-  /* Linha explicativa é ruído no espaço curto: o card "A seguir" vale mais. */
-  .free-countdown-overlay .slate-gap-hint { display: none; }
 }
 
 .osd-top.fs-hidden,

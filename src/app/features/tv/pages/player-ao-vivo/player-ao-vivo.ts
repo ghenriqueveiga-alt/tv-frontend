@@ -1576,17 +1576,6 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
     return prox ? this.freeCountdownSec + this.topFreeDoBloco(prox) : this.freeCountdownSec;
   }
 
-  /** Bloco que entra no ar quando a contagem do slate chegar a zero. */
-  get blocoProximoSlate(): BlocoOutput | null {
-    return this.waitSeconds() > 0 ? this.currentBloco() : this.nextBloco;
-  }
-
-  get episodioProximoSlate(): EpisodioInfo | null {
-    const bloco = this.blocoProximoSlate;
-    if (!bloco?.aDiaSemanaDesc) return null;
-    return this.episodioAlvo(bloco, bloco.aDiaSemanaDesc);
-  }
-
   /** Tempo livre no topo de um bloco: metade do que sobra do slot. */
   private topFreeDoBloco(bloco: BlocoOutput): number {
     const pacote = this.pacoteDoBloco(bloco, bloco.aDiaSemanaDesc ?? this.diaAlvo().dia);
