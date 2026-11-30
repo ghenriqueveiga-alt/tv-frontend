@@ -998,7 +998,11 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
     }
 
     if (bloco.aPrograma) {
-      if (this._endedProgramId === bloco.aPrograma.aId && !epMudou) return;
+      // O vídeo que terminou só bloqueia o MESMO bloco. Quando a grade avança
+      // (mesmo que seja outro bloco do mesmo programa) o próximo episódio
+      // precisa carregar: sem o `sameBloco` aqui o player ficava preso no
+      // "tempo livre" até o usuário dar F5.
+      if (sameBloco && this._endedProgramId === bloco.aPrograma.aId && !epMudou) return;
       this.loadVideo(bloco.aPrograma.aId, dia);
     }
   }
