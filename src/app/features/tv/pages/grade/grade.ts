@@ -454,6 +454,10 @@ export class Grade implements OnInit, OnDestroy {
   readonly temaPainel = signal(false);
   readonly linhasPainel = signal(false);
   readonly coresLinha = CORES_LINHA;
+  /** Campos do formulário "nova linha" dentro do painel 🧵. */
+  novaPagina = 1;
+  novoDiaIdx = 0;
+  novoHorario = '';
   /** Topo da faixa do episódio dentro da linha do tempo (mesmo valor usado
    *  por nowMinuteFraction quando a linha está posicionada à mão). */
   readonly topLinhaCriada = 20.6;
@@ -478,7 +482,22 @@ export class Grade implements OnInit, OnDestroy {
   }
 
   alternarPainelLinhas(): void {
-    this.linhasPainel.update((aberto) => !aberto);
+    this.linhasPainel.update((aberto) => {
+      const abrir = !aberto;
+      if (abrir) this._sincronizarFormularioLinha();
+      return abrir;
+    });
+  }
+
+  /** Preenche o formulário com a página/dia/horário que a grade está exibindo. */
+  private _sincronizarFormularioLinha(): void {
+    this.novaPagina = this.currentPage() + 1;
+    const dia = this.nowDaySlot();
+    this.novoDiaIdx = dia >= 0 && dia < this.dias.length ? dia : 0;
+    if (!this.novoHorario || !this.horarios.includes(this.novoHorario)) {
+      const agora = this.nowTimeSlot();
+      this.novoHorario = this.horarios.includes(agora) ? agora : (this.horarios[0] ?? '00:00');
+    }
   }
 
   /** Clicou fora dos painéis (ou dos botões) → fecha. */
@@ -2188,6 +2207,29 @@ export class Grade implements OnInit, OnDestroy {
     const now = this.currentTime();
     const slot = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes() < 30 ? '00' : '30'}`;
     this.scrollParaSlot(slot);
+  }
+
+  /** Cria uma linha com a página, o dia da semana e o horário escolhidos no
+   *  painel 🧵; leva a grade para a página dela e rola até o slot/dia. */
+  criarLinhaManual(): void {
+    if (this.loading()) return;
+    const total = Math.max(1, this.totalPages());
+    const pagina = Math.max(0, Math.min(Math.floor(Number(this.novaPagina) || 1) - 1, total - 1));
+    const diaIdx = Math.max(0, Math.min(Math.floor(Number(this.novoDiaIdx) || 0), this.dias.length - 1));
+    const slot = this.horarios.includes(this.novoHorario) ? this.novoHorario : (this.horarios[0] ?? '00:00');
+    // Usa a primeira cor ainda livre; se todas já foram usadas, alterna.
+    const usadas = this.linhaService.linhas().map(l => l.cor);
+    const cor = this.coresLinha.find(c => !usadas.includes(c))
+      ?? this.coresLinha[usadas.length % this.coresLinha.length];
+    const nome = `P${pagina + 1} · ${this.diasAbrev[diaIdx]} ${slot}`;
+    this.linhaService.adicionarLinha({ slot, pagina, diaIdx, cor, nome });
+    this.linhasPainel.set(true);
+    const trocaPagina = pagina !== this.currentPage();
+    if (trocaPagina) this.goToPage(pagina);
+    setTimeout(() => {
+      this.cdr.detectChanges();
+      this.scrollParaSlot(slot, diaIdx);
+    }, trocaPagina ? 0 : 60);
   }
 
   /** Criador aleatório: escolhe slot, dia, página de episódio e cor, desenha a

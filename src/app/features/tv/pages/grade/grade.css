@@ -164,14 +164,33 @@
   border: 1px solid var(--g-border); box-shadow: 0 18px 40px rgba(15,23,42,.18);
   max-height: min(70vh, 460px); overflow-y: auto;
 }
-.linhas-titulo { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--g-text-muted); margin-bottom: 8px; }
-.linhas-acoes { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
-.linhas-acoes button {
-  padding: 5px 10px; border-radius: 99px; cursor: pointer; font-size: 11px; font-weight: 600;
+.linhas-titulo {
+  display: flex; align-items: center; justify-content: space-between;
+  font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em;
+  color: var(--g-text-muted); margin-bottom: 8px;
+}
+.linhas-contador { font-size: 10px; font-weight: 600; letter-spacing: 0; }
+.linhas-form { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+.linha-campo {
+  display: flex; flex-direction: column; gap: 3px;
+  font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em;
+  color: var(--g-text-muted);
+}
+.linha-campo.pagina { grid-column: 1 / -1; }
+.linha-campo input, .linha-campo select {
+  width: 100%; padding: 5px 7px; border-radius: 7px;
+  border: 1px solid var(--g-border); background: var(--g-surface);
+  color: var(--g-text); font-size: 11px; font-weight: 600;
+}
+.linha-campo input:focus, .linha-campo select:focus { outline: none; border-color: var(--g-accent); }
+.linha-criar-manual {
+  grid-column: 1 / -1; padding: 6px 10px; border-radius: 99px; cursor: pointer;
+  font-size: 11px; font-weight: 700;
   background: color-mix(in srgb, #8b5cf6 14%, var(--g-surface)); color: #7c3aed;
   border: 1px solid color-mix(in srgb, #8b5cf6 30%, var(--g-border));
 }
-.linhas-acoes span { font-size: 10px; color: var(--g-text-muted); }
+.linha-criar-manual:hover:not(:disabled) { filter: brightness(1.05); }
+.linha-criar-manual:disabled { opacity: .5; cursor: default; }
 .linhas-vazio { font-size: 11px; color: var(--g-text-muted); padding: 6px 0; }
 .linha-item {
   display: flex; align-items: center; gap: 8px; padding: 6px 4px;

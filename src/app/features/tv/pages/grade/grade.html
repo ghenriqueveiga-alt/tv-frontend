@@ -46,13 +46,34 @@
           </button>
           @if (linhasPainel()) {
             <div class="linhas-painel" (click)="$event.stopPropagation()">
-              <div class="linhas-titulo">Linhas vermelhas</div>
-              <div class="linhas-acoes">
-                <button type="button" class="criar-linha-btn" [disabled]="loading()" (click)="criarLinhaAleatoria()">🎲 Criar aleatória</button>
-                <span>{{ linhaService.linhas().length }}/12</span>
+              <div class="linhas-titulo">
+                Linhas vermelhas
+                <span class="linhas-contador">{{ linhaService.linhas().length }}/12</span>
+              </div>
+              <div class="linhas-form">
+                <label class="linha-campo pagina">Página
+                  <input type="number" name="novaPagina" min="1" [max]="totalPages()"
+                         [(ngModel)]="novaPagina" />
+                </label>
+                <label class="linha-campo">Dia da semana
+                  <select name="novoDiaIdx" [(ngModel)]="novoDiaIdx">
+                    @for (dia of dias; track dia; let i = $index) {
+                      <option [ngValue]="i">{{ dia }}</option>
+                    }
+                  </select>
+                </label>
+                <label class="linha-campo">Horário
+                  <select name="novoHorario" [(ngModel)]="novoHorario">
+                    @for (h of horarios; track h) {
+                      <option [ngValue]="h">{{ h }}</option>
+                    }
+                  </select>
+                </label>
+                <button type="button" class="linha-criar-manual" [disabled]="loading()"
+                        (click)="criarLinhaManual()">＋ Criar linha</button>
               </div>
               @if (linhaService.linhas().length === 0) {
-                <p class="linhas-vazio">Nenhuma linha ainda. Clique em 🎲 para criar a primeira.</p>
+                <p class="linhas-vazio">Nenhuma linha ainda. Escolha página, dia e horário acima.</p>
               }
               @for (linha of linhaService.linhas(); track linha.id) {
                 <div class="linha-item" [class.ativa]="linhaService.ativaId() === linha.id"
