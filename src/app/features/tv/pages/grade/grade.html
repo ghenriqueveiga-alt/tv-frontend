@@ -409,9 +409,10 @@
      [style.top]="nowMinuteFraction() * 100 + '%'"></div>
 
 <!-- Linhas criadas pelo gerador: cada uma aponta para uma página de episódio.
-     A barra colorida fica na posição do slot/dia; o chip abre a rota ao-vivo. -->
+     A barra colorida só aparece na página (episódio) da própria linha, na
+     posição do slot/dia; o chip abre a rota ao-vivo. -->
 @for (linha of linhaService.linhas(); track linha.id) {
-  @if (linha.slot === horario && linha.diaIdx !== null) {
+  @if (linha.pagina === currentPage() && linha.slot === horario && linha.diaIdx !== null) {
     <div class="linha-criada"
          [style.left]="'calc(110px + 13.38px + ' + linha.diaIdx + ' * ((100% - 110px - 48px) / 7 + 8px))'"
          [style.width]="'calc((100% - 110px - 48px) / 7 - 18.38px)'"

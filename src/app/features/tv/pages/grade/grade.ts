@@ -2202,10 +2202,14 @@ export class Grade implements OnInit, OnDestroy {
     const nome = `P${pagina + 1} · ${this.diasAbrev[diaIdx]} ${slot}`;
     this.linhaService.adicionarLinha({ slot, pagina, diaIdx, cor, nome });
     this.linhasPainel.set(true);
+    // A linha só é desenhada na página dela: leva a grade para essa página
+    // para a linha recém-criada já aparecer na grade.
+    const trocaPagina = pagina >= 0 && pagina < this.totalPages() && pagina !== this.currentPage();
+    if (trocaPagina) this.goToPage(pagina);
     setTimeout(() => {
-      this.scrollParaSlot(slot, diaIdx);
       this.cdr.detectChanges();
-    }, 60);
+      this.scrollParaSlot(slot, diaIdx);
+    }, trocaPagina ? 0 : 60);
   }
 
   /** Clique na linha da lista: troca a grade para a página (episódio) da linha
