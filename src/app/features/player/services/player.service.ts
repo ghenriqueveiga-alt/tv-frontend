@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../../environments/environment';
+import { PlayerQualityService } from '../../tv/services/player-quality.service';
 
 export interface ArquivoOutput {
   aId: number;
@@ -83,10 +84,34 @@ export interface CortesTempoResponse {
 export class PlayerService {
 
   private readonly http = inject(HttpClient);
+  private readonly qualidade = inject(PlayerQualityService);
   private readonly baseUrl = environment.API_URL + '/api/v1';
 
-  streamUrl(id: number): string {
-    return `${this.baseUrl}/arquivo/${id}/stream`;
+  /**
+   * URL do stream já na qualidade global escolhida pelo admin. No HD (padrão)
+   * mantém o arquivo original e o seek por fragmento; nas variantes
+   * transcodificadas o seek é feito no servidor por `inicio`.
+   */
+  streamUrl(id: number, inicio = 0): string {
+    const base = `${this.baseUrl}/arquivo/${id}/stream`;
+    const config = this.qualidade.config();
+    const seek = Math.max(0, Math.floor(inicio));
+
+    if (config.aAltura == null || config.aBitrate == null) {
+      return base + (seek > 0 ? `#t=${seek}` : '');
+    }
+
+    const params = new URLSearchParams();
+    params.set('altura', String(config.aAltura));
+    params.set('bitrate', String(config.aBitrate));
+    if (seek > 0) params.set('inicio', String(seek));
+
+    return `${base}?${params.toString()}`;
+  }
+
+  /** WebVTT em português extraído das faixas embutidas do arquivo (404 = sem legenda). */
+  legendaUrl(id: number): string {
+    return `${this.baseUrl}/arquivo/${id}/legenda/pt`;
   }
 
   capaEpisodioUrl(episodioId: number): string {

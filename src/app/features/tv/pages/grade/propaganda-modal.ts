@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { FormsModule } from '@angular/forms';
 import { HttpEventType } from '@angular/common/http';
 import { Observable, forkJoin } from 'rxjs';
+import { AuthModalService } from '../../../../core/services/auth-modal.service';
 import { TvService, ArquivoOutput } from '../../services/tv.service';
 import {
   PropagandaService,
@@ -9,6 +10,7 @@ import {
   PropagandaPosicaoCode,
   PatchPropagandaPayload,
 } from '../../services/propaganda.service';
+import { extrairYoutubeId } from '../../utils/youtube';
 
 /** Extensões aceitas para o vídeo da propaganda (a mesma lista do backend). */
 const EXTENSOES_VIDEO = ['.mp4', '.mkv', '.webm', '.mov', '.avi', '.flv',
@@ -122,6 +124,7 @@ export class PropagandaModal {
 
   readonly propagandaService = inject(PropagandaService);
   readonly tvService = inject(TvService);
+  private readonly authModal = inject(AuthModalService);
 
   private readonly contexto = signal<PropagandaContexto | null>(null);
   readonly propLista = signal<PropagandaOutput[]>([]);
@@ -130,6 +133,15 @@ export class PropagandaModal {
   readonly propErro = signal('');
   readonly propNome = signal('');
   readonly propDuracao = signal('');
+  /** URL de vídeo externo (YouTube) colada pelo usuário (opcional). */
+  readonly propUrlVideo = signal('');
+  /** Busca de título/duração do YouTube em andamento. */
+  readonly propYoutubeBuscando = signal(false);
+  /** A última falha foi 401/403: mostrar o botão de login junto do erro. */
+  readonly propAuthErro = signal(false);
+  /** Descarta respostas órfãs (troca de URL ou fechamento do modal). */
+  private ytToken = 0;
+  private ytTimer: ReturnType<typeof setTimeout> | null = null;
   /** Arquivo enviado nesta sessão (ainda não salvo na propaganda). */
   readonly propArquivoSel = signal<ArquivoOutput | null>(null);
   /** O vídeo já gravado na propaganda em edição foi marcado para sair. */
@@ -153,6 +165,10 @@ export class PropagandaModal {
     this.contexto.set(null);
     this.propEditando.set(null);
     this.propErro.set('');
+    this.propAuthErro.set(false);
+    this.ytToken++;
+    if (this.ytTimer) clearTimeout(this.ytTimer);
+    this.propYoutubeBuscando.set(false);
   }
 
   /** Avisa a grade que os dados mudaram (ela redesenha os marcadores do quadro). */
@@ -163,10 +179,13 @@ export class PropagandaModal {
   private preparar(): void {
     this.propLista.set([]);
     this.propErro.set('');
+    this.propAuthErro.set(false);
     this.propSaving.set(false);
     this.propCarregando.set(false);
     this.propNome.set('');
     this.propDuracao.set('');
+    this.propUrlVideo.set('');
+    this.ytToken++;
     this.propArquivoSel.set(null);
     this.propArquivoRemovido.set(false);
     this.propEnviando.set(false);
@@ -366,6 +385,7 @@ export class PropagandaModal {
     this.propErro.set('');
 
     const arquivoEnviado = this.propArquivoSel();
+    const urlVideo = this.propUrlVideo().trim();
     const pagina = editado?.aPagina ?? this.contexto()?.pagina ?? null;
     let requisicao: Observable<any>;
 
@@ -376,6 +396,9 @@ export class PropagandaModal {
       } else if (arquivoEnviado) {
         patch.aArquivoId = arquivoEnviado.aId;
       }
+      if (urlVideo !== (editado.aUrlVideo ?? '')) {
+        patch.aUrlVideo = urlVideo;
+      }
       requisicao = this.propagandaService.patch(editado.aId, patch);
     } else {
       requisicao = this.propagandaService.create({
@@ -384,6 +407,7 @@ export class PropagandaModal {
         aNome: nome,
         aDuracaoSeg: seg,
         aArquivoId: arquivoEnviado?.aId ?? null,
+        aUrlVideo: urlVideo || null,
         aPagina: this.contexto()?.pagina ?? 0,
       });
     }
@@ -393,22 +417,41 @@ export class PropagandaModal {
         this.propEditando.set(null);
         this.propNome.set('');
         this.propDuracao.set('');
+        this.propUrlVideo.set('');
         this.propArquivoSel.set(null);
         this.propArquivoRemovido.set(false);
         this.carregarPropagandas();
         this.notificarGrade();
       },
-      error: () => {
+      error: err => {
         this.propSaving.set(false);
+        if (this.tratarErroAuth(err)) return;
         this.propErro.set('Não foi possível salvar a propaganda.');
       },
     });
+  }
+
+  /** 401/403 (sem login ou sem papel admin): mostra o erro com botão de login.
+   *  True quando o erro era de autenticação (a mensagem genérica não serve). */
+  private tratarErroAuth(err: any): boolean {
+    if (err?.status !== 401 && err?.status !== 403) return false;
+    this.propAuthErro.set(true);
+    this.propErro.set(err.status === 401
+      ? 'Sessão expirada ou você não está logado.'
+      : 'Sua conta não tem permissão de administrador.');
+    return true;
+  }
+
+  /** Abre o login do Keycloak em modal, mantendo a grade aberta. */
+  fazerLogin(): void {
+    void this.authModal.abrir('login');
   }
 
   editarPropaganda(p: PropagandaOutput): void {
     this.propEditando.set(p);
     this.propNome.set(p.aNome);
     this.propDuracao.set(this.formatarDuracaoProp(p.aDuracaoSeg));
+    this.propUrlVideo.set(p.aUrlVideo ?? '');
     this.propArquivoSel.set(null);
     this.propArquivoRemovido.set(false);
     this.propErro.set('');
@@ -418,6 +461,7 @@ export class PropagandaModal {
     this.propEditando.set(null);
     this.propNome.set('');
     this.propDuracao.set('');
+    this.propUrlVideo.set('');
     this.propArquivoSel.set(null);
     this.propArquivoRemovido.set(false);
     this.propErro.set('');
@@ -432,8 +476,9 @@ export class PropagandaModal {
         this.carregarPropagandas();
         this.notificarGrade();
       },
-      error: () => {
+      error: err => {
         this.propSaving.set(false);
+        if (this.tratarErroAuth(err)) return;
         this.propErro.set('Não foi possível remover a propaganda.');
       },
     });
@@ -465,8 +510,9 @@ export class PropagandaModal {
       this.propagandaService.patch(outro.aId, { aOrdem: p.aOrdem }),
     ]).subscribe({
       next: () => this.carregarPropagandas(),
-      error: () => {
+      error: err => {
         this.propSaving.set(false);
+        if (this.tratarErroAuth(err)) return;
         this.propErro.set('Não foi possível reordenar.');
         this.carregarPropagandas();
       },
@@ -474,6 +520,42 @@ export class PropagandaModal {
   }
 
   // ── Upload do vídeo ───────────────────────────────────────────────────
+
+  /**
+   * URL digitada/colada no campo: quando é um link do YouTube válido, busca
+   * título + duração no backend e preenche nome e duração sozinho (o mesmo
+   * que o upload faz com os metadados do arquivo). Debounce de 600 ms para
+   * não bater na API a cada tecla; resposta antiga é descartada por token.
+   */
+  onUrlVideoChange(valor: string): void {
+    this.propUrlVideo.set(valor);
+    this.ytToken++;
+    const token = this.ytToken;
+    if (this.ytTimer) clearTimeout(this.ytTimer);
+
+    if (!extrairYoutubeId(valor)) {
+      this.propYoutubeBuscando.set(false);
+      return;
+    }
+
+    this.propYoutubeBuscando.set(true);
+    this.ytTimer = setTimeout(() => {
+      if (token !== this.ytToken) return;
+      this.propagandaService.youtubeInfo(valor.trim()).subscribe({
+        next: info => {
+          if (token !== this.ytToken) return;
+          this.propYoutubeBuscando.set(false);
+          if (info.aTitulo) this.propNome.set(info.aTitulo);
+          if (info.aDuracaoSeg && info.aDuracaoSeg > 0) {
+            this.propDuracao.set(this.formatarDuracaoProp(info.aDuracaoSeg));
+          }
+        },
+        error: () => {
+          if (token === this.ytToken) this.propYoutubeBuscando.set(false);
+        },
+      });
+    }, 600);
+  }
 
   /** Nome do vídeo já gravado que continua valendo (null se não houver,
    *  se foi marcado para sair ou se outro arquivo foi enviado). */
@@ -498,6 +580,9 @@ export class PropagandaModal {
     this.propErro.set('');
     this.propArquivoRemovido.set(false);
     this.propDuracaoFalhou.set(false);
+    // nome e duração vêm do arquivo: zera para o novo arquivo mandar neles
+    this.propNome.set(file.name.replace(/\.[^.]+$/, ''));
+    this.propDuracao.set('');
     this.detectarDuracaoLocal(file);
     this.enviarArquivo(file);
   }
@@ -514,15 +599,26 @@ export class PropagandaModal {
           this.propEnviando.set(false);
           this.propUploadPct.set(null);
           this.propArquivoSel.set(evento.body);
-          if (!this.propNome().trim()) {
-            this.propNome.set(file.name.replace(/\.[^.]+$/, ''));
+          // duração lida pelo ffprobe no upload: é a fonte que vale (funciona
+          // até em mkv/avi, que o navegador não lê) — sobrescreve a local.
+          const duracao = evento.body.aDuracaoSeg;
+          if (duracao && duracao > 0) {
+            this.propDuracao.set(this.formatarDuracaoProp(duracao));
+            this.propDetectando.set(false);
+            this.propDuracaoFalhou.set(false);
           }
         }
       },
-      error: () => {
+      error: err => {
         this.propEnviando.set(false);
         this.propUploadPct.set(null);
-        this.propErro.set('Não foi possível enviar o arquivo.');
+        if (this.tratarErroAuth(err)) return;
+        // Motivo do servidor quando houver (formato inválido, disco cheio) ou o
+        // código HTTP; sem isso o erro fica só "não foi possível" e não ajuda.
+        const detalhe = typeof err?.error === 'string' && err.error.trim()
+          ? err.error.trim()
+          : err?.status ? 'HTTP ' + err.status : '';
+        this.propErro.set('Não foi possível enviar o arquivo.' + (detalhe ? ' (' + detalhe + ')' : ''));
       },
     });
   }
@@ -548,8 +644,11 @@ export class PropagandaModal {
     const fim = (detectou: boolean) => {
       if (concluido) return;
       concluido = true;
+      // o backend pode ter chegado primeiro com a duração do ffprobe — não
+      // marca falha se o campo já está preenchido.
+      const jaPreenchida = this.parseDuracaoTexto(this.propDuracao()) !== null;
       this.propDetectando.set(false);
-      this.propDuracaoFalhou.set(!detectou);
+      this.propDuracaoFalhou.set(!(detectou || jaPreenchida));
       URL.revokeObjectURL(url);
       video.removeAttribute('src');
     };

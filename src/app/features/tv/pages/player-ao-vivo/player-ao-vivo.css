@@ -1,14 +1,31 @@
 .tv-room {
+  position: relative;
   min-height: 100vh;
   color: #fff;
   background:
-    radial-gradient(1200px 500px at 50% -10%, rgba(59, 130, 246, 0.12), transparent 60%),
-    radial-gradient(900px 600px at 85% 110%, rgba(239, 68, 68, 0.07), transparent 60%),
-    linear-gradient(180deg, #05070f 0%, #0b1220 60%, #05070f 100%);
-  padding-bottom: 1.5rem;
+    radial-gradient(900px 420px at 50% -8%, rgba(255, 60, 60, 0.16), transparent 62%),
+    radial-gradient(760px 520px at 8% 8%, rgba(59, 130, 246, 0.10), transparent 60%),
+    radial-gradient(760px 520px at 92% 8%, rgba(168, 85, 247, 0.10), transparent 60%),
+    linear-gradient(180deg, #05070f 0%, #0a1020 55%, #05070f 100%);
+  padding-bottom: 2.5rem;
   display: flex;
   flex-direction: column;
-  overflow: visible;
+  overflow-x: hidden;
+}
+
+/* textura de grade bem sutil: dá profundidade sem poluir o vídeo */
+.tv-room::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.018) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.018) 1px, transparent 1px);
+  background-size: 48px 48px;
+  -webkit-mask-image: radial-gradient(circle at 50% 22%, #000, transparent 72%);
+  mask-image: radial-gradient(circle at 50% 22%, #000, transparent 72%);
 }
 
 .tv-topbar {
@@ -25,9 +42,12 @@
 }
 
 .tv-stage {
+  position: relative;
+  z-index: 1;
   width: 100%;
+  max-width: 1680px;
   margin: 0 auto;
-  padding: 1rem 17.5vw 0;
+  padding: 1.5rem 2rem 0;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -35,11 +55,13 @@
   min-height: 0;
 }
 
-/* sem sinal: chassi ocupa a janela com o mesmo espaco em cima e embaixo */
-.tv-room:has(.tv-static) { height:100vh; max-height:100vh; overflow:hidden; padding-bottom:0 }
-.tv-room:has(.tv-static) .tv-stage { height:100vh; justify-content:center; padding-top:1rem; padding-bottom:1rem }
+/* sem sinal: mantém o mesmo chassi, centralizado na janela */
+.tv-room:has(.tv-static) { min-height: 100vh; overflow: hidden; padding-bottom: 0 }
+.tv-room:has(.tv-static) .tv-stage { min-height: 100vh; justify-content: center }
 
 .tv-below {
+  position: relative;
+  z-index: 1;
   width: 100%;
   margin: 0 auto;
   padding: 1.25rem 0 0;
@@ -49,21 +71,20 @@
 
 .tv-set {
   width: 100%;
-  background: linear-gradient(180deg, #17171b 0%, #0a0a0d 100%);
-  border: 1px solid #2a2a31;
+  max-width: 1200px;
+  background: linear-gradient(180deg, #1b1b23 0%, #0b0b11 100%);
+  border: 1px solid #32323d;
   border-radius: 1.5rem;
-  padding: 1rem;
-  margin-top: 1rem;
-  margin-bottom: 0;
+  padding: 0.875rem;
+  margin: 0;
   box-shadow:
-    0 30px 80px rgba(0, 0, 0, 0.7),
-    0 0 0 1px rgba(0, 0, 0, 0.8),
-    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    0 40px 90px rgba(0, 0, 0, 0.72),
+    0 0 0 1px rgba(0, 0, 0, 0.85),
+    0 0 70px rgba(255, 60, 60, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.09);
   display: grid;
   grid-template-rows: auto 1fr auto;
   justify-items: center;
-  flex: 1;
-  min-height: 0;
 }
 
 .tv-bezel-top,
@@ -82,32 +103,248 @@
   padding: 0.375rem 0.5rem;
 }
 
-.tv-brand-bottom {
-  font-family: monospace;
-  font-size: 0.75rem;
-  font-weight: 800;
-  letter-spacing: 0.45em;
-  color: #71717a;
-}
-
 .tv-screen {
   position: relative;
   width: 100%;
-  aspect-ratio: 1.8 / 1;
+  aspect-ratio: 16 / 9;
   margin-inline: auto;
   background: #000;
-  border-radius: 0.75rem;
+  border-radius: 0.85rem;
   overflow: hidden;
-  box-shadow: inset 0 0 60px rgba(0, 0, 0, 0.9);
+  box-shadow: inset 0 0 70px rgba(0, 0, 0, 0.95), 0 0 0 1px rgba(255, 255, 255, 0.04);
   align-self: stretch;
-  max-height: 100%;
-  height: 100%;
 }
 
 /* sem sinal: bezels iguais (linhas fixas do grid) e tela ocupando o miolo */
-.tv-room:has(.tv-static) .tv-set { grid-template-rows:1.75rem minmax(0,1fr) 1.75rem; margin-top:0 }
-.tv-room:has(.tv-static) .tv-screen { aspect-ratio:auto }
-@media(min-width:641px){.tv-room:not(:has(.tv-static)) .tv-screen{height:calc(100dvh - 16rem);min-height:440px;max-height:none;aspect-ratio:auto}}
+.tv-room:has(.tv-static) .tv-set { grid-template-rows: 1.75rem minmax(0, 1fr) 1.75rem; max-width: 760px }
+.tv-room:has(.tv-static) .tv-screen { aspect-ratio: 16 / 9 }
+
+/* Agrupamento da TV: no desktop apenas centraliza; a tela mantém 16:9
+   padrão em vez de esticar para a altura inteira da janela. */
+.tv-viewport {
+  display: contents;
+}
+@media (min-width: 901px) {
+  .tv-viewport {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+  }
+}
+
+/* ============ QR LATERAIS (3 + 3, mesma altura da tela) ============
+   As duas colunas ocupam a MESMA linha do grid da .tv-screen: ficam
+   exatamente alinhadas ao topo e à base do vídeo, sem invadir a imagem. */
+.tv-set:has(.qr-rail) {
+  /* Mesma largura dos cards/EPG abaixo: ocupa 100% do palco, sem teto próprio. */
+  max-width: none;
+  /* 4 colunas: QR esquerdo | vídeo | QR direito | chat ao vivo */
+  grid-template-columns: minmax(112px, 156px) minmax(0, 1fr) minmax(112px, 156px) minmax(200px, 280px);
+  column-gap: 0.75rem;
+  justify-items: stretch;
+}
+
+/* Chat na quarta coluna, alinhado à altura da tela (ao lado dos QR da direita). */
+app-tv-chat.chat-desktop {
+  grid-column: 4;
+  grid-row: 2;
+  align-self: stretch;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* No celular/tablet o chat é renderizado logo abaixo do bloco "Agora" (EPG);
+   a instância do desktop sai da grade. */
+app-tv-chat.chat-mobile { display: none; }
+
+@media (max-width: 900px) {
+  app-tv-chat.chat-desktop { display: none; }
+  app-tv-chat.chat-mobile {
+    display: block;
+    width: 100%;
+    height: 17rem;
+    margin-top: 0.75rem;
+  }
+}
+
+/* O mosaico não mostra chat: são vários players pequenos por página. */
+.tile-mode app-tv-chat { display: none !important; }
+.tv-set:has(.qr-rail) .tv-bezel-top,
+.tv-set:has(.qr-rail) .tv-bezel-bottom {
+  grid-column: 1 / -1;
+}
+.tv-set:has(.qr-rail) .tv-screen {
+  grid-column: 2;
+  grid-row: 2;
+  /* A tela define a altura da linha pelo aspect-ratio; os trilhos só acompanham. */
+  align-self: start;
+}
+
+/* No desktop o bloco inteiro (TV + QRs) ocupa a ALTURA INTEIRA do navegador.
+   O <video> continua contain, então a imagem nunca distorce — o que muda é
+   a altura do chassis e dos cards laterais. A primeira declaração é o fallback
+   universal (vh); a segunda usa o innerHeight real enviado pelo componente e
+   desconta só o padding superior do palco (1.5rem), cabendo inteiro na janela. */
+@media (min-width: 901px) {
+  .tv-room:not(.tile-mode) .tv-set:has(.qr-rail) {
+    /* 1.5rem em cima (padding do palco) + 1.5rem embaixo (margin da EPG). */
+    height: 100vh;
+    height: calc(var(--tv-viewport-height, 100dvh) - 3rem);
+  }
+  .tv-room:not(.tile-mode) .tv-set:has(.qr-rail) .tv-screen {
+    align-self: stretch;
+    aspect-ratio: auto;
+    height: 100%;
+  }
+  /* Margem inferior do bloco = margem superior (1.5rem). */
+  .tv-room:not(.tile-mode):has(.qr-rail) .epg-bar {
+    margin-top: 1.5rem;
+  }
+}
+
+.qr-rail {
+  grid-row: 2;
+  display: grid;
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+  /* Altura 0 evita que os cards imponham altura minima à linha; o min-height
+     100% faz o trilho ocupar exatamente a altura da tela. */
+  height: 0;
+  min-height: 100%;
+  align-self: stretch;
+}
+.qr-rail-left  { grid-column: 1; }
+.qr-rail-right { grid-column: 3; }
+
+.qr-card {
+  min-width: 0;
+  min-height: 0;
+  width: 100%;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 0.3rem;
+  padding: 0.5rem 0.45rem;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 0.7rem;
+  background: linear-gradient(180deg, rgba(22, 30, 48, 0.92), rgba(8, 11, 20, 0.96));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 10px 24px rgba(0, 0, 0, 0.35);
+  color: #e5e7eb;
+  cursor: pointer;
+  text-align: center;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+}
+.qr-card:hover {
+  border-color: var(--coin);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 0 18px color-mix(in srgb, var(--coin) 35%, transparent), 0 12px 26px rgba(0, 0, 0, 0.45);
+  transform: translateY(-1px);
+}
+.qr-card:focus-visible {
+  outline: 2px solid var(--coin);
+  outline-offset: 2px;
+}
+
+.qr-coin {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  min-width: 0;
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--coin);
+  white-space: nowrap;
+}
+.qr-dot {
+  flex: none;
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 999px;
+  background: var(--coin);
+  box-shadow: 0 0 8px var(--coin);
+}
+.qr-coin-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 0.56rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: #94a3b8;
+}
+
+.qr-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
+  padding: 0.3rem;
+  border-radius: 0.4rem;
+  background: #fff;
+}
+.qr-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  min-height: 0;
+  border: 1px dashed rgba(148, 163, 184, 0.28);
+  border-radius: 0.4rem;
+  background: rgba(11, 16, 29, 0.9);
+  color: #64748b;
+  font-size: 0.55rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+.qr-copy {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.52rem;
+  color: #64748b;
+}
+.qr-card:hover .qr-copy { color: #cbd5e1; }
+
+.metamask-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 1.5rem;
+  transform: translateX(-50%);
+  z-index: 100;
+  max-width: min(92vw, 34rem);
+  padding: 0.7rem 1.1rem;
+  background: #111827;
+  color: #f9fafb;
+  border: 1px solid #374151;
+  border-radius: 0.75rem;
+  font-size: 0.85rem;
+  text-align: center;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+}
+
+/* No mosaico e em telas pequenas o player volta a largura inteira. */
+@media (max-width: 900px) {
+  .tv-set:has(.qr-rail) { grid-template-columns: minmax(0, 1fr); }
+  .tv-set:has(.qr-rail) .qr-rail { display: none; }
+  /* A tela é posicionada na coluna 2 pelos trilhos de QR. Sem os trilhos a
+     grade tem UMA coluna, então a coluna 2 vira uma faixa implícita de ~56px
+     e o vídeo fica 56x31 (invisível no celular). Devolve a tela para a coluna
+     1, na linha do meio (a linha 2 do grid `auto 1fr auto`). */
+  .tv-set:has(.qr-rail) .tv-screen {
+    grid-column: 1;
+    grid-row: 2;
+  }
+}
+.tile-mode .qr-rail { display: none !important; }
+.tile-mode .tv-set:has(.qr-rail) { grid-template-columns: minmax(0, 1fr); }
+/* Fora do tile, os QR posicionam a tela na célula 2 do grid. Aqui só existe a
+ * célula 1: sem o override a .tv-screen cai numa célula implícita de 0px. */
+.tile-mode .tv-set:has(.qr-rail) .tv-screen { grid-column: 1; grid-row: 1; }
 
 .tv-video {
   position: absolute;
@@ -146,6 +383,21 @@
   display: flex;
   flex-direction: column;
   align-items: center;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.28) transparent;
+}
+
+.tv-scroll::-webkit-scrollbar {
+  width: 4px;
+}
+
+.tv-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.tv-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.28);
+  border-radius: 9999px;
 }
 
 .tv-static {
@@ -228,17 +480,6 @@
   text-shadow: 1px 1px 0 #000;
 }
 
-.osd-live {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  font-size: 0.6rem;
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  color: #fca5a5;
-  text-shadow: 1px 1px 0 #000;
-}
-
 /* ============ EPG BAR ============ */
 
 .epg-bar {
@@ -246,23 +487,18 @@
   display: grid;
   grid-template-columns: 1fr;
   gap: 0.875rem;
-  margin-top: 0.5rem;
-  margin-bottom: 0.5rem;
+  margin-top: 1rem;
+  margin-bottom: 0;
   flex-shrink: 0;
 }
 
-@media (min-width: 768px) {
-  .epg-bar {
-    grid-template-columns: 2fr 1fr;
-  }
-}
-
 .epg-card {
-  background: rgba(17, 24, 39, 0.85);
-  border: 1px solid rgba(148, 163, 184, 0.15);
+  background: linear-gradient(180deg, rgba(22, 30, 48, 0.92), rgba(11, 16, 29, 0.94));
+  border: 1px solid rgba(148, 163, 184, 0.16);
   border-radius: 0.875rem;
   padding: 0.75rem 1.25rem;
-  backdrop-filter: blur(6px);
+  backdrop-filter: blur(8px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.045), 0 14px 34px rgba(0, 0, 0, 0.28);
 }
 
 .epg-kicker {
@@ -274,19 +510,6 @@
 
 .epg-kicker.now {
   color: #f87171;
-}
-
-.epg-kicker.next {
-  color: #93c5fd;
-}
-
-.epg-card.epg-next {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  height: 100%;
 }
 
 /* ============ INFO ============ */
@@ -306,21 +529,36 @@
 }
 
 .info-card {
-  background: rgba(17, 24, 39, 0.85);
-  border: 1px solid rgba(148, 163, 184, 0.15);
+  background: linear-gradient(180deg, rgba(22, 30, 48, 0.92), rgba(11, 16, 29, 0.94));
+  border: 1px solid rgba(148, 163, 184, 0.16);
   border-radius: 0.875rem;
   padding: 1.25rem 1.5rem;
-  backdrop-filter: blur(6px);
+  backdrop-filter: blur(8px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.045), 0 14px 34px rgba(0, 0, 0, 0.28);
 }
 
 .info-title {
+  position: relative;
+  padding-left: 0.8rem;
   font-size: 0.65rem;
   font-weight: 800;
   letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: #6b7280;
+  color: #94a3b8;
   margin-bottom: 0.75rem;
   flex-shrink: 0;
+}
+
+.info-title::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0.1rem;
+  bottom: 0.1rem;
+  width: 3px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ff6b5e, #ff2d55);
+  box-shadow: 0 0 10px rgba(255, 60, 70, 0.55);
 }
 
 .fill-card {
@@ -409,6 +647,83 @@
   letter-spacing: 0.12em;
 }
 
+/* Embed do YouTube cobrindo a tela durante a janela de propaganda. */
+.prop-yt-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  background: #000;
+}
+
+.prop-yt-frame {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+  /* Clique não pode pausar a propaganda: sem pointer-events o clique nem
+     chega ao iframe (autoplay continua valendo pelo parâmetro autoplay=1). */
+  pointer-events: none;
+}
+
+/* Vídeo enviado como propaganda (arquivo), cobrindo a tela no intervalo. */
+.prop-video-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  background: #000;
+}
+
+.prop-video {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: contain;
+  /* Clique não pode pausar a propaganda (mesma regra do iframe do YouTube). */
+  pointer-events: none;
+}
+
+/* Chip fixo acima da barra de controles com o que resta da propaganda. */
+.prop-yt-chip {
+  position: absolute;
+  left: 0.875rem;
+  bottom: 4.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  padding: 0.4rem 0.65rem;
+  border-radius: 0.5rem;
+  background: rgba(0, 0, 0, 0.72);
+  pointer-events: none;
+  max-width: calc(100% - 1.75rem);
+}
+
+/* Chip "360p": qualidade reduzida automaticamente apos stall — abaixo do
+   OSD, no mesmo trilho direito de 0.875rem (nunca sob o relogio). */
+.quality-chip {
+  position: absolute;
+  top: 3rem;
+  right: 0.875rem;
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.3rem 0.6rem;
+  border-radius: 0.5rem;
+  background: rgba(0, 0, 0, 0.72);
+  color: #93c5fd;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  pointer-events: none;
+}
+
+.quality-chip-dot {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 9999px;
+  background: #3b82f6;
+}
+
 .slate {
   margin: 1rem auto 0;
   max-width: 28rem;
@@ -473,9 +788,9 @@
 
 .live-controls {
   position: absolute;
-  left: 0.75rem;
-  right: 0.75rem;
-  bottom: 0.625rem;
+  left: 0.875rem;
+  right: 0.875rem;
+  bottom: 0.875rem;
   z-index: 10;
   display: flex;
   align-items: center;
@@ -490,16 +805,15 @@
 
 @media (max-width: 900px) {
   .tv-stage { padding-left: 1.5rem; padding-right: 1.5rem; }
-  .tv-below { padding-left: 0.5rem; padding-right: 0.5rem; }
 }
 
 @media (max-width: 640px) {
+  .tv-room { padding-bottom: 0.5rem; }
   .tv-stage { padding: 0.5rem 0.5rem 0; }
-  .tv-below { padding: 0.75rem 0 0; }
+  .tv-below { padding: 0.5rem 0 0; }
   .tv-set {
     padding: 0.5rem;
     border-radius: 1rem;
-    margin-top: 0.5rem;
   }
   .tv-screen {
     width: 100%;
@@ -508,15 +822,39 @@
   }
   .tv-bezel-top { padding: 0.2rem 0; }
   .tv-bezel-bottom { padding: 0.2rem 0; }
-  .tv-brand-bottom { font-size: 0.6rem; }
   .tv-info-grid { gap: 0.75rem; }
   .tv-info-aside { gap: 0.5rem; }
   .info-card { padding: 0.875rem 1rem; border-radius: 0.625rem; }
   .info-title { font-size: 0.6rem; margin-bottom: 0.5rem; }
-  .epg-bar { gap: 0.5rem; margin-top: 0.25rem; margin-bottom: 0.25rem; }
+  .epg-bar { gap: 0.5rem; margin-top: 0.5rem; margin-bottom: 0; }
   .epg-card { padding: 0.5rem 0.75rem; border-radius: 0.625rem; }
   .live-controls { padding: 0.375rem 0.5rem; }
   .live-volume { width: 3rem; }
+
+  /* Slate de tempo livre no celular: tela com aspect 1.8 (~200px) —
+     compacta o conteúdo, esconde o OSD (sobrepunha o hourglass) e reserva
+     espaço embaixo para a barra de controles não cobrir o "A seguir". */
+  .free-countdown-overlay { padding: 0.5rem 0.75rem 3.75rem; }
+  .tv-screen:has(.free-countdown-overlay) .osd-top { display: none; }
+  .free-countdown-overlay .tv-scroll > span {
+    font-size: 1.75rem;
+    margin-bottom: 0.25rem;
+  }
+  .free-countdown-overlay .text-4xl { font-size: 1.5rem; }
+  .free-countdown-overlay .slate {
+    margin-top: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    border-radius: 0.625rem;
+  }
+  .free-countdown-overlay .slate-title { font-size: 0.9rem; }
+  .free-countdown-overlay .slate-ep { font-size: 0.65rem; }
+  .free-countdown-overlay .slate-sub {
+    font-size: 0.7rem;
+    margin-top: 0.25rem;
+    line-height: 1.35;
+  }
+  /* Linha explicativa é ruído no espaço curto: o card "A seguir" vale mais. */
+  .free-countdown-overlay .slate-gap-hint { display: none; }
 }
 
 .osd-top.fs-hidden,
@@ -575,342 +913,179 @@
   cursor: pointer;
 }
 
-/* ============ FIXED QR COLUMNS ============ */
+/* Seletor de qualidade (admin): acompanha o escuro dos controles. */
+.live-quality {
+  flex-shrink: 1;
+  min-width: 0;
+  max-width: 7.5rem;
+  height: 2rem;
+  padding: 0 0.4rem;
+  border-radius: 0.5rem;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(15, 23, 42, 0.92);
+  color: #e5e7eb;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.live-quality option {
+  background: #0f172a;
+  color: #e5e7eb;
+}
+
+.live-quality:focus-visible {
+  outline: 2px solid rgba(239, 68, 68, 0.75);
+  outline-offset: 1px;
+}
+
+@media (max-width: 640px) {
+  .live-quality { max-width: 5.5rem; font-size: 0.65rem; }
+}
+
+/* ---- Time-shift + Picture-in-Picture ---- */
+
+/* Botão de texto (−10/−30, AO VIVO) mais largo que o quadrado de ícone. */
+.live-btn-wide {
+  width: auto;
+  flex-shrink: 0;
+  padding: 0 0.5rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.live-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.live-btn:disabled:hover {
+  background: transparent;
+}
+
+/* Chip de atraso: quanto o espectador está atrás do ao vivo. */
+.live-badge-delay {
+  flex-shrink: 0;
+  color: #fbbf24;
+  background: rgba(245, 158, 11, 0.16);
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  border-radius: 9999px;
+  padding: 0.15rem 0.55rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.live-back {
+  color: #fbbf24;
+}
+
+/* PiP ativo: destaque azul no botão. */
+.live-btn-on {
+  background: rgba(59, 130, 246, 0.35);
+  color: #fff;
+}
+
+@media (max-width: 640px) {
+  /* O time-shift ocupa espaço na barra: no celular o slider de volume sai
+   * (o botão de mudo continua) para os botões de voltar couberem. */
+  .live-volume { display: none; }
+  .live-btn-wide { padding: 0 0.4rem; font-size: 0.68rem; }
+}
 
 .ao-vivo-main {
   position: relative;
 }
 
-.qr-fixed-col {
-  position: fixed;
-  top: 0;
-  bottom: 0;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  gap: 1rem;
-  z-index: 30;
-  overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(148,163,184,0.2) transparent;
-  padding: 1rem 0.5rem;
-}
-
-.qr-fixed-col::-webkit-scrollbar { width: 4px; }
-.qr-fixed-col::-webkit-scrollbar-track { background: transparent; }
-.qr-fixed-col::-webkit-scrollbar-thumb { background: rgba(148,163,184,0.2); border-radius: 99px; }
-
-/* 2.25vw = (gutter do .tv-stage 17.5vw - 13vw da coluna) / 2
-   centraliza o card no vão entre a borda da tela e a borda do player */
-.qr-fixed-left {
-  left: 2.25vw;
-  width: 13vw;
-  min-width: 120px;
-}
-
-.qr-fixed-right {
-  right: 2.25vw;
-  width: 13vw;
-  min-width: 120px;
-}
-
-.qr-fixed-col .crypto-card {
-  padding: 0;
-  gap: 0;
-  flex: 0 1 auto;
+/* ============ MODO TILE (mosaico /tv/mosaico) ============
+   O player embutido num tile do mosaico vira s� a imagem: sem chassi,
+   sem EPG, sem infos embaixo, sem carrossel de doa��o e sem controles. */
+.tv-room.tile-mode {
   min-height: 0;
-  max-height: none;
-  width: 100%;
-}
-
-.qr-fixed-col .crypto-qr-placeholder {
-  width: 100%;
-  aspect-ratio: 1;
-  flex: 0 1 auto;
-  height: auto;
-  min-height: 0;
-  border-radius: 0;
-  border: none;
-}
-
-.qr-fixed-col .crypto-coin-icon {
-  display: none;
-}
-
-.qr-fixed-col .crypto-coin-name {
-  padding: 0.375rem 0;
-  font-size: 0.6rem;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  border-bottom: 1px solid rgba(148, 163, 184, 0.08);
-  flex-shrink: 0;
-}
-
-.qr-fixed-col .crypto-wallet {
-  display: none;
-}
-
-@media (max-width: 900px) {
-  .qr-fixed-col {
-    position: static;
-    top: auto;
-    bottom: auto;
-    flex-direction: row;
-    flex-wrap: nowrap;
-    justify-content: center;
-    align-items: stretch;
-    gap: 0.5rem;
-    width: 100%;
-    min-width: 0;
-    padding: 0;
-    overflow: visible;
-    z-index: auto;
-  }
-  .qr-fixed-left {
-    left: auto;
-    order: 2;
-    margin-top: 0.5rem;
-  }
-  .qr-fixed-right {
-    right: auto;
-    order: 4;
-    margin-top: 1rem;
-  }
-  .qr-fixed-col .crypto-card {
-    flex: 1 1 0;
-    width: auto;
-    min-width: 0;
-  }
-  .qr-fixed-col .crypto-qr-placeholder {
-    flex: none;
-    width: 100%;
-    height: auto;
-    aspect-ratio: 1;
-  }
-  .epg-bar { order: 1; }
-  .tv-set { order: 3; }
-  .tv-below { order: 5; }
-}
-
-/* sem sinal: QR no fluxo empurraria a TV para fora da janela */
-@media (max-width: 900px) { .tv-room:has(.tv-static) .qr-fixed-col { display:none } }
-
-.crypto-card {
-  background: rgba(17, 24, 39, 0.85);
-  border: 1px solid rgba(148, 163, 184, 0.15);
-  border-radius: 0.625rem;
-  padding: 0.5rem;
-  text-align: center;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.25rem;
-  backdrop-filter: blur(6px);
-  border-top: 2px solid var(--coin-color, #888);
-}
-
-.crypto-coin-icon {
-  font-size: 1.25rem;
-  font-weight: 700;
-  color: var(--coin-color, #888);
-  line-height: 1;
-}
-
-.crypto-coin-name {
-  font-size: 0.65rem;
-  font-weight: 700;
-  color: #e5e7eb;
-  letter-spacing: 0.05em;
-}
-
-.crypto-qr-placeholder {
-  width: 80px;
-  height: 80px;
-  border-radius: 0.375rem;
-  overflow: hidden;
-  border: 1px solid #374151;
-}
-
-.crypto-qr-svg {
-  width: 100%;
   height: 100%;
-  display: block;
-}
-
-.crypto-wallet {
-  font-size: 0.45rem;
-  font-family: monospace;
-  color: #6b7280;
-  word-break: break-all;
-  line-height: 1.3;
-  max-height: 2.6em;
+  padding-bottom: 0;
+  background: #000;
   overflow: hidden;
 }
-
-.qr-modal-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 60;
+/* O .tv-room é flex-column; sem esticar este wrapper ele colapsa a 0px de
+ * altura e o vídeo ao vivo fica invisível no tile (a célula do grid vira 0×0). */
+.tile-mode .ao-vivo-main {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 100%;
+}
+.tile-mode .tv-stage {
+  padding: 0;
+  height: 100%;
+}
+.tile-mode .tv-viewport {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(0, 0, 0, 0.75);
-  backdrop-filter: blur(6px);
+  height: 100%;
+}
+.tile-mode .tv-set {
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  box-shadow: none;
+  background: #000;
+  height: 100%;
+  /* Sem as bezels (display:none) sobra UM filho no grid `auto 1fr auto`: ele
+   * caía na linha 1 (auto = 0px, o vídeo é absoluto) e o tile ficava preto.
+   * Uma única linha de 1fr dá a altura inteira ao .tv-screen. */
+  grid-template-rows: minmax(0, 1fr);
+}
+.tile-mode .tv-bezel-top,
+.tile-mode .tv-bezel-bottom,
+.tile-mode .epg-bar,
+.tile-mode .tv-below,
+.tile-mode .live-controls,
+.tile-mode .osd-top {
+  display: none !important;
+}
+.tile-mode .tv-screen {
+  border-radius: 0;
+  aspect-ratio: auto;
+  height: 100%;
+  max-height: none;
+}
+/* Alturas fixas por viewport (641px+) dariam o tile: a sala inteira � o tile. */
+@media (min-width: 641px) {
+  .tv-room.tile-mode:has(.tv-video) .tv-screen {
+    height: 100%;
+    min-height: 0;
+    max-height: none;
+    aspect-ratio: auto;
+  }
+}
+@media (min-width: 901px) {
+  .tile-mode .tv-viewport { height: 100%; }
+  .tile-mode .tv-set { height: 100%; }
+  .tile-mode .tv-screen { height: 100%; }
 }
 
-.qr-modal-panel {
-  position: relative;
-  background: linear-gradient(180deg, rgba(30,41,59,0.98), rgba(15,23,42,0.98));
-  border: 1px solid rgba(148,163,184,0.15);
-  border-radius: 1rem;
-  padding: 2rem 1.5rem 1.5rem;
-  min-width: 320px;
-  max-width: 90vw;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  box-shadow: 0 25px 50px rgba(0,0,0,0.5);
-}
-
-.qr-modal-close {
+/* Botão de som do tile (só existe em .tile-mode): canto superior direito da
+   tela, acima das scanlines (z-index 4) e fora do trilho do OSD. */
+.tile-som {
   position: absolute;
   top: 0.5rem;
   right: 0.5rem;
+  z-index: 7;
   width: 2rem;
   height: 2rem;
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 0.5rem;
-  background: rgba(255,255,255,0.08);
-  color: #e5e7eb;
-  font-size: 1rem;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 9999px;
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+  font-size: 0.95rem;
   line-height: 1;
   cursor: pointer;
-  border: 1px solid rgba(255,255,255,0.1);
+  backdrop-filter: blur(4px);
+  transition: background 0.15s, transform 0.15s;
 }
-
-.qr-modal-close:hover {
-  background: rgba(255,255,255,0.15);
-}
-
-.qr-modal-coin {
-  font-size: 1.1rem;
-  font-weight: 800;
-  letter-spacing: 0.05em;
-  margin-bottom: 1rem;
-}
-
-.qr-modal-qr {
-  width: 280px;
-  height: 280px;
-  max-width: 70vw;
-  max-height: 70vw;
-  background: #fff;
-  border-radius: 0.75rem;
-  overflow: hidden;
-  border: 1px solid #374151;
-}
-
-.qr-modal-addr {
-  display: block;
-  max-width: 280px;
-  margin-top: 0.75rem;
-  font-family: monospace;
-  font-size: 0.7rem;
-  color: #cbd5e1;
-  text-align: center;
-  word-break: break-all;
-}
-
-.qr-modal-copy {
-  margin-top: 0.5rem;
-  padding: 0.5rem 1rem;
-  border: none;
-  border-radius: 0.5rem;
-  background: #e5e7eb;
-  color: #0f172a;
-  font-size: 0.8rem;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.qr-modal-copy.copied {
-  background: #22c55e;
-  color: #052e16;
-}
-
-.qr-modal-hint {
-  font-size: 0.7rem;
-  color: #9ca3af;
-  margin-top: 0.75rem;
-}
-
-/* Botões de valor: pagamento em SOL pela extensão Phantom. */
-.qr-modal-pay {
-  margin-top: 1rem;
-  text-align: center;
-}
-
-.qr-modal-pay-title {
-  font-size: 0.75rem;
-  font-weight: 800;
-  letter-spacing: 0.05em;
-  color: #9945ff;
-  margin-bottom: 0.5rem;
-}
-
-.qr-modal-values {
-  display: flex;
-  gap: 0.5rem;
-  justify-content: center;
-  flex-wrap: wrap;
-}
-
-.qr-modal-value {
-  padding: 0.45rem 0.8rem;
-  border: 1px solid rgba(153, 69, 255, 0.5);
-  border-radius: 0.5rem;
-  background: rgba(153, 69, 255, 0.12);
-  color: #e9d5ff;
-  font-size: 0.8rem;
-  font-weight: 700;
-  cursor: pointer;
-  transition: background 0.15s ease;
-}
-
-.qr-modal-value:hover {
-  background: rgba(153, 69, 255, 0.3);
-}
-
-
-
-/* QR do modal: clique abre a carteira da moeda (EVM via extensao, demais no celular). */
-.qr-modal-qr {
-  cursor: pointer;
-  transition: transform 0.15s ease;
-}
-
-.qr-modal-qr:hover {
-  transform: scale(1.02);
-}
-
-/* Aviso do fluxo de carteira (abrindo, cancelado, moeda sem suporte). */
-.metamask-toast {
-  position: fixed;
-  left: 50%;
-  bottom: 1.5rem;
-  transform: translateX(-50%);
-  z-index: 100;
-  max-width: min(92vw, 34rem);
-  padding: 0.7rem 1.1rem;
-  background: #111827;
-  color: #f9fafb;
-  border: 1px solid #374151;
-  border-radius: 0.75rem;
-  font-size: 0.85rem;
-  text-align: center;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+.tile-som:hover {
+  background: rgba(0, 0, 0, 0.85);
+  transform: scale(1.08);
 }

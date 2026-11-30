@@ -14,15 +14,22 @@
       </div>
     </div>
     <div class="ml-auto flex items-center gap-3">
-      <a routerLink="/tv/grade"
-         class="text-xs text-gray-400 hover:text-white transition-colors flex items-center gap-1 px-3 py-1.5 rounded-lg hover:bg-white/5">
-        &larr; Grade
-      </a>
+      @if (auth.isAdmin()) {
+        <a routerLink="/tv/grade"
+           class="text-xs text-gray-400 hover:text-white transition-colors flex items-center gap-1 px-3 py-1.5 rounded-lg hover:bg-white/5">
+          &larr; Grade
+        </a>
+      }
       <a routerLink="/tv/ao-vivo"
          class="flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold transition-all"
          style="background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.2); color: #fca5a5;">
         <span class="w-2 h-2 rounded-full bg-red-500 animate-pulse"></span>
         Ao Vivo
+      </a>
+      <a routerLink="/tv/mosaico"
+         class="flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold transition-all"
+         style="background: rgba(59,130,246,0.1); border: 1px solid rgba(59,130,246,0.25); color: #93c5fd;">
+        ▦ Mosaico
       </a>
     </div>
   </div>

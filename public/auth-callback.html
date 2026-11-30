@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Concluindo login…</title>
+    <style>
+      html, body {
+        margin: 0;
+        height: 100%;
+        display: grid;
+        place-items: center;
+        font-family: system-ui, sans-serif;
+        color: #e2e8f0;
+        background: #0f172a;
+      }
+      p { font-size: 14px; }
+    </style>
+  </head>
+  <body>
+    <p>Concluindo login…</p>
+    <script>
+      // Esta pagina e carregada DENTRO do iframe do modal. O Keycloak devolve
+      // o codigo aqui; repassamos a URL completa para a janela principal,
+      // onde o keycloak-js troca o codigo pelo token.
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage(
+          { type: 'hvs-auth-callback', url: location.href },
+          location.origin
+        );
+      }
+    </script>
+  </body>
+</html>

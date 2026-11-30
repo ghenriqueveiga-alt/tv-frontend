@@ -18,6 +18,13 @@ export class GoogleAd implements AfterViewInit {
   private readonly host = inject(ElementRef);
 
   ngAfterViewInit(): void {
+    // O mesmo bundle atende a entrada normal e o hidden service. No .onion o
+    // AdSense nunca deve ser carregado: o script vem de
+    // pagead2.googlesyndication.com (clearnet), o que adiciona uma conexao
+    // externa lenta e vaza o acesso para fora do Tor. O filtro e por host,
+    // entao o site clearnet continua com anuncio.
+    if (typeof location !== 'undefined' && /\.onion$/i.test(location.hostname)) return;
+
     const client = this.adClient || environment.adsense.publisherId;
     const slot = this.adSlot || environment.adsense.slotSideRail;
     if (!client || !slot) return;

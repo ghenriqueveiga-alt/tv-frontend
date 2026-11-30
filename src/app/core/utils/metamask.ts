@@ -5,7 +5,7 @@
  *
  * Só redes EVM (Ethereum, BNB Chain, Polygon) rodam por aqui — para as demais
  * use `pagarComCarteira` em `core/utils/carteira.ts`, que roteia Bitcoin/Solana
- * pelo deep link da carteira (Phantom) e recusa Tron/Lightning com aviso.
+ * pelo deep link da carteira (Phantom) e recusa Monero/Lightning com aviso.
  */
 
 export interface ResultadoMetaMask {
@@ -75,8 +75,8 @@ export function nomeDaMoeda(moeda: string): string {
     btc: 'Bitcoin',
     solana: 'Solana',
     sol: 'Solana',
-    tron: 'Tron',
-    trx: 'Tron',
+    monero: 'Monero',
+    xmr: 'Monero',
     lightning: 'Lightning Network',
     ln: 'Lightning Network',
   };

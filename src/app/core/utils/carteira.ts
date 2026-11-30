@@ -5,7 +5,8 @@
  * - Solana → extensão Phantom (monta a transferência e abre a confirmação);
  *   sem extensão, deep link Solana Pay no celular; no desktop, QR/aviso.
  * - Bitcoin → deep link BIP-21 no celular; no desktop, QR/aviso.
- * - Tron → o Phantom não suporta a rede; Lightning é manual: recusa com aviso.
+ * - Monero → não há deep link padronizado nas carteiras: manual (QR/aviso).
+ *   Lightning também é manual.
  */
 
 import { nomeDaMoeda, pagarComMetaMask, redeDe, type ResultadoMetaMask } from './metamask';
@@ -76,10 +77,10 @@ export async function pagarComCarteira(
   const nome = nomeDaMoeda(moeda);
   const m = chave(moeda);
 
-  if (m === 'tron' || m === 'trx') {
+  if (m === 'monero' || m === 'xmr') {
     return {
       ok: false,
-      motivo: `O Phantom não suporta Tron — escaneie o QR code ou copie o endereço.`,
+      motivo: 'Monero é manual — escaneie o QR code ou copie o endereço.',
     };
   }
 

@@ -1,0 +1,12 @@
+/* Página de cadastro em lote: o estilo vem do Tailwind inline (mesmo visual
+ * da tempo-livre). Só o foco dos campos, que o Tailwind não aplica sozinho. */
+
+input:focus,
+select:focus {
+  border-color: rgba(139, 92, 246, 0.45);
+  box-shadow: 0 0 0 2px rgba(139, 92, 246, 0.12);
+}
+
+select option {
+  background: #0f172a;
+}

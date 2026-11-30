@@ -1,8 +1,12 @@
 import { Routes } from '@angular/router';
+import { adminGuard } from '../../core/services/admin.guard';
 
 export default [
   { path: '', loadComponent: () => import('./pages/programas/programas').then(m => m.Programas) },
-  { path: 'grade', loadComponent: () => import('./pages/grade/grade').then(m => m.Grade) },
+  // Grade de programação: painel de edição (adminGuard — só role "admin").
+  { path: 'grade', loadComponent: () => import('./pages/grade/grade').then(m => m.Grade), canActivate: [adminGuard] },
+  { path: 'mosaico', loadComponent: () => import('./pages/mosaico/mosaico').then(m => m.Mosaico) },
   { path: 'ao-vivo', loadComponent: () => import('./pages/player-ao-vivo/player-ao-vivo').then(m => m.PlayerAoVivo) },
   { path: 'tempo-livre', loadComponent: () => import('./pages/tempo-livre/tempo-livre').then(m => m.TempoLivre) },
+  { path: 'propagandas', loadComponent: () => import('./pages/propagandas/propagandas').then(m => m.Propagandas) },
 ] satisfies Routes;

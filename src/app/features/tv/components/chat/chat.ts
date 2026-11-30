@@ -1,0 +1,187 @@
+import { Component, computed, effect, inject, OnInit, signal, viewChild, ElementRef } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
+import { AuthService } from '../../../../core/services/auth.service';
+import { AuthModalMode, AuthModalService } from '../../../../core/services/auth-modal.service';
+import { APELIDO_MAX, ChatMensagem, ChatService } from '../../services/chat.service';
+import { Usuario, UsuarioService } from '../../../../core/services/usuario.service';
+
+@Component({
+  selector: 'app-tv-chat',
+  imports: [FormsModule],
+  templateUrl: './chat.html',
+  styleUrl: './chat.css',
+})
+export class TvChatComponent implements OnInit {
+
+  readonly chat = inject(ChatService);
+  readonly auth = inject(AuthService);
+  readonly authModal = inject(AuthModalService);
+  private readonly usuarioService = inject(UsuarioService);
+
+  private readonly router = inject(Router);
+  readonly rascunho = signal('');
+
+  readonly apelidoMax = APELIDO_MAX;
+  readonly editandoApelido = signal(false);
+  readonly novoApelido = signal('');
+
+  /** Painel de banimentos do admin, dentro do próprio chat. */
+  readonly painelBanimentos = signal(false);
+  readonly buscaBanimentos = signal('');
+  readonly contasBanimento = signal<Usuario[]>([]);
+  readonly carregandoContas = signal(false);
+  readonly erroContas = signal('');
+  readonly nomeNoChat = computed(() => this.chat.apelido() || this.auth.user()?.name || '');
+
+  private readonly lista = viewChild<ElementRef<HTMLElement>>('lista');
+  private readonly apelidoInput = viewChild<ElementRef<HTMLInputElement>>('apelidoInput');
+
+  constructor() {
+    // Mantém o scroll no fim quando chega mensagem nova.
+    effect(() => {
+      this.chat.mensagens().length;
+      queueMicrotask(() => {
+        const el = this.lista()?.nativeElement;
+        if (el) el.scrollTop = el.scrollHeight;
+      });
+    });
+
+    // Login pelo modal também troca o usuário sem recriar o componente.
+    effect(() => {
+      if (this.auth.isAuthenticated()) {
+        this.chat.carregarApelido();
+        this.chat.carregarStatus();
+      } else {
+        this.chat.limparApelido();
+        this.chat.limparStatus();
+      }
+    });
+  }
+
+  ngOnInit(): void {
+    this.chat.iniciar();
+  }
+
+  abrirAuth(modo: AuthModalMode): void {
+    void this.authModal.abrir(modo);
+  }
+
+  enviar(): void {
+    const texto = this.rascunho().trim();
+    if (!texto || !this.auth.isAuthenticated()) return;
+    this.chat.enviar(texto);
+    this.rascunho.set('');
+  }
+
+  /** Botão de moderação: aparece só para admin e só em mensagem não apagada. */
+  apagar(mensagem: ChatMensagem): void {
+    if (!this.auth.isAdmin() || mensagem.aApagada) return;
+    this.chat.apagar(mensagem.aId);
+  }
+
+  /** Botão à esquerda do nome: alterna banimento da conta que escreveu. */
+  alternarBanimentoMensagem(mensagem: ChatMensagem): void {
+    if (!this.auth.isAdmin() || mensagem.aAutorAdmin
+        || mensagem.aBanido === null || mensagem.aBanido === undefined) return;
+    if (mensagem.aBanido) this.chat.desbanirPorMensagem(mensagem.aId);
+    else this.chat.banirPorMensagem(mensagem.aId);
+  }
+
+  /** Limpa o chat inteiro; o SSE esvazia a lista dos demais espectadores. */
+  limpar(): void {
+    if (!this.auth.isAdmin()) return;
+    this.chat.limpar();
+  }
+
+  abrirBanimentos(): void {
+    if (!this.auth.isAdmin()) return;
+    this.painelBanimentos.set(true);
+    this.chat.carregarBanimentos();
+    this.buscarContas();
+  }
+
+  fecharBanimentos(): void {
+    this.painelBanimentos.set(false);
+    this.erroContas.set('');
+  }
+
+  /** Busca contas no Keycloak para permitir banir também quem nunca escreveu. */
+  buscarContas(): void {
+    this.carregandoContas.set(true);
+    this.erroContas.set('');
+    const termo = this.buscaBanimentos().trim();
+
+    this.usuarioService.listAll({
+      search: termo || undefined,
+      size: 100,
+      sort: 'login',
+      direction: 'asc',
+    }).subscribe({
+      next: (resultado) => {
+        this.contasBanimento.set(resultado?.usuarios ?? []);
+        this.carregandoContas.set(false);
+      },
+      error: () => {
+        this.contasBanimento.set([]);
+        this.erroContas.set('Nenhuma conta encontrada. Tente outro nome ou login.');
+        this.carregandoContas.set(false);
+      },
+    });
+  }
+
+  estaBanido(uuid: string): boolean {
+    return this.chat.banimentos().some((b) => b.aUsuarioUuid === uuid);
+  }
+
+  /** Contas admin não podem ser banidas do chat, então não exibem a ação. */
+  podeBanirConta(conta: Usuario): boolean {
+    return String(conta?.role ?? '').toLowerCase() !== 'admin';
+  }
+
+  alternarBanimento(conta: Usuario): void {
+    if (!conta?.uuid || !this.podeBanirConta(conta) || this.chat.banindoUuid()) return;
+    if (this.estaBanido(conta.uuid)) this.chat.desbanir(conta.uuid);
+    else this.chat.banir(conta.uuid);
+  }
+
+  alternarEdicaoApelido(): void {
+    if (!this.auth.isAuthenticated()) return;
+    if (this.editandoApelido()) {
+      this.cancelarEdicaoApelido();
+      return;
+    }
+    this.novoApelido.set(this.nomeNoChat());
+    this.editandoApelido.set(true);
+    queueMicrotask(() => this.apelidoInput()?.nativeElement.focus());
+  }
+
+  cancelarEdicaoApelido(): void {
+    this.editandoApelido.set(false);
+    this.novoApelido.set('');
+  }
+
+  salvarApelido(): void {
+    const nome = this.novoApelido().trim();
+    if (!nome || this.chat.salvandoApelido()) return;
+    this.chat.alterarApelido(nome, () => this.cancelarEdicaoApelido());
+  }
+
+  /** Volta a usar o nome da conta (remove o apelido salvo). */
+  restaurarApelido(): void {
+    if (this.chat.salvandoApelido()) return;
+    this.chat.alterarApelido('', () => this.cancelarEdicaoApelido());
+  }
+
+  sair(): void {
+    this.auth.logout(this.router.url);
+  }
+
+  hora(milis: number): string {
+    try {
+      return new Date(milis).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    } catch {
+      return '';
+    }
+  }
+}

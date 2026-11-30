@@ -1,4 +1,4 @@
-<div class="min-h-screen grade-root"
+<div class="grade-root"
      [style.--g-bg]="tema().bg"
      [style.--g-surface]="tema().surface"
      [style.--g-border]="tema().border"
@@ -81,6 +81,16 @@
          style="background: rgba(245,158,11,0.1); border: 1px solid rgba(245,158,11,0.2); color: #fcd34d;">
         ⏳ Tempo Livre
       </a>
+      <a routerLink="/tv/propagandas"
+         class="flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold transition-all"
+         style="background: rgba(139,92,246,0.1); border: 1px solid rgba(139,92,246,0.25); color: #c4b5fd;">
+        📢 Propagandas
+      </a>
+      <a routerLink="/tv/mosaico"
+         class="flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold transition-all"
+         style="background: rgba(59,130,246,0.1); border: 1px solid rgba(59,130,246,0.25); color: #93c5fd;">
+        ▦ Mosaico
+      </a>
       <a routerLink="/tv"
          class="text-xs text-gray-400 hover:text-white transition-colors flex items-center gap-1 px-3 py-1.5 rounded-lg hover:bg-white/5">
         &larr; Programas
@@ -126,7 +136,7 @@
   <!-- Floating Page Nav -->
   @if (totalPages() > 1) {
     <button (click)="prevPage()" [disabled]="currentPage() === 0"
-      class="fixed left-2 top-1/2 -translate-y-1/2 z-50 w-10 h-10 rounded-full flex items-center justify-center text-xl font-bold transition-all"
+      class="fixed left-2 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full flex items-center justify-center text-xl font-bold transition-all"
       [style.opacity]="currentPage() === 0 ? 0.2 : 0.8"
       [style.background]="currentPage() === 0 ? 'rgba(30,41,59,0.3)' : 'rgba(30,41,58,0.85)'"
       [style.border]="'1px solid rgba(148,163,184,0.15)'"
@@ -135,7 +145,7 @@
       ‹
     </button>
     <button (click)="nextPage()" [disabled]="currentPage() >= totalPages() - 1"
-      class="fixed right-2 top-1/2 -translate-y-1/2 z-50 w-10 h-10 rounded-full flex items-center justify-center text-xl font-bold transition-all"
+      class="fixed right-2 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full flex items-center justify-center text-xl font-bold transition-all"
       [style.opacity]="currentPage() >= totalPages() - 1 ? 0.2 : 0.8"
       [style.background]="currentPage() >= totalPages() - 1 ? 'rgba(30,41,59,0.3)' : 'rgba(30,41,58,0.85)'"
       [style.border]="'1px solid rgba(148,163,184,0.15)'"

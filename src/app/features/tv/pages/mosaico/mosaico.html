@@ -1,0 +1,99 @@
+<div class="mosaico-root">
+
+  <!-- Header -->
+  <header class="mosaico-header">
+    <div class="flex items-center gap-3">
+      <div class="mosaico-logo"><span>▦</span></div>
+      <div>
+        <h1>Mosaico</h1>
+        <p>Ao vivo + próximos da grade</p>
+      </div>
+    </div>
+
+    <div class="mosaico-nav">
+      <span class="mosaico-relogio" title="Relógio do servidor">{{ relogio() }}</span>
+      <button type="button" class="mosaico-btn" (click)="alternarLayout()"
+              [title]="'Alternar para ' + (layout() === 2 ? '3×3' : '2×2')">
+        {{ layout() }}×{{ layout() }}
+      </button>
+      @if (auth.isAdmin()) {
+        <a routerLink="/tv/grade" class="mosaico-link">Grade &rarr;</a>
+      }
+      <a routerLink="/tv/ao-vivo" class="mosaico-link">Ao Vivo &rarr;</a>
+    </div>
+  </header>
+
+  <!-- Estado: carregando / erro -->
+  @if (loading()) {
+    <div class="mosaico-estado">
+      <div class="mosaico-spinner"></div>
+      <p>Carregando a grade…</p>
+    </div>
+  } @else if (erro()) {
+    <div class="mosaico-estado">
+      <p>{{ erro() }}</p>
+    </div>
+  } @else {
+    <!-- Grid de tiles -->
+    <div class="mosaico-grid" [class.grid-2]="layout() === 2" [class.grid-3]="layout() === 3">
+
+      <!-- Tile 1: AO VIVO (o próprio player em modo tile, na borda real) -->
+      <a class="mosaico-tile tile-vivo" routerLink="/tv/ao-vivo" title="Abrir a sala ao vivo">
+        <app-player-ao-vivo [tileMode]="true" (somTileLigado)="onSomVivo($event)" />
+        <div class="tile-badges">
+          <span class="tile-badge badge-vivo">
+            <span class="badge-dot"></span> AO VIVO
+          </span>
+          @if (noAr(); as bloco) {
+            <span class="tile-badge badge-prog">{{ bloco.aPrograma?.aNome ?? 'Programa' }}</span>
+          }
+        </div>
+      </a>
+
+      <!-- Tiles 2..N: próximos programas (preview 360p mudo) -->
+      @for (tile of proximos(); track tile.bloco.aId; let i = $index) {
+        <a class="mosaico-tile tile-proximo"
+           [routerLink]="auth.isAdmin() ? '/tv/grade' : '/tv'"
+           [title]="tile.bloco.aPrograma?.aNome ?? 'Ver grade'">
+          @if (tile.arquivoId; as arquivoId) {
+            <video class="tile-video" #prevTile
+                   [muted]="tileSom() !== tile.bloco.aId"
+                   autoplay playsinline preload="metadata"
+                   [src]="previewUrl(arquivoId)"
+                   (ended)="reiniciarPreview($event)"
+                   (error)="onPreviewError($event, tile.bloco.aId)"
+                   (playing)="iniciarLoopPreview(tile, prevTile)"></video>
+            <button type="button" class="tile-som"
+                    (click)="alternarSomPreview($event, tile, prevTile)"
+                    [title]="tileSom() === tile.bloco.aId ? 'Desligar som' : 'Ligar som'"
+                    [attr.aria-label]="tileSom() === tile.bloco.aId ? 'Desligar som' : 'Ligar som'">
+              {{ tileSom() === tile.bloco.aId ? '🔊' : '🔇' }}
+            </button>
+          }
+          @if (capaUrl(tile.bloco); as capa) {
+            <img class="tile-capa" [src]="capa" alt="" (error)="capaErro($event)" />
+          }
+          <div class="tile-badges">
+            @if (i === 0) {
+              <span class="tile-badge badge-seguir">A SEGUIR</span>
+            }
+            <span class="tile-badge badge-hora">{{ tile.bloco.aHorario?.substring(0, 5) }}</span>
+            <span class="tile-badge badge-prog">{{ tile.bloco.aPrograma?.aNome ?? 'Programa' }}</span>
+          </div>
+        </a>
+      }
+
+      <!-- Preenchimento quando a grade não alcança o total de tiles -->
+      @for (vazio of preencher(); track vazio) {
+        <div class="mosaico-tile tile-vazio">
+          <span>Sem programa</span>
+        </div>
+      }
+    </div>
+  }
+
+  <footer class="mosaico-footer">
+    Clique no ao vivo para abrir a sala do player &middot; clique num próximo para ver a grade
+    &middot; use 🔊 em cada tile para ouvir (um por vez)
+  </footer>
+</div>

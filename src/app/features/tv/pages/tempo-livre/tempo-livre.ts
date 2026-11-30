@@ -1,6 +1,7 @@
 import { Component, signal, inject, OnInit, ViewChild, ElementRef } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TvService, BlocoOutput } from '../../services/tv.service';
+import { AuthService } from '../../../../core/services/auth.service';
 import { duracaoPacote, inicioSlot, limparCacheMultiEp, pacoteBloco, sufixoEpisodio } from '../../utils/multi-episodio';
 
 interface EpisodioInfo {
@@ -37,6 +38,8 @@ interface LinhaTempoLivre {
 export class TempoLivre implements OnInit {
 
   readonly tvService = inject(TvService);
+  /** A grade é de admin: o link só aparece para quem pode abrir a rota. */
+  readonly auth = inject(AuthService);
 
   readonly loading = signal(true);
   readonly searchText = signal('');

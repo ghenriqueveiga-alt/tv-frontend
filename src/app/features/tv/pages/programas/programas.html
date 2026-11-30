@@ -11,9 +11,19 @@
       <h1 class="text-lg font-bold">{{ selectedPrograma()!.aNome }}</h1>
     } @else {
       <h1 class="text-lg font-bold">Programas</h1>
-      <a routerLink="/tv/grade"
-         class="ml-auto text-sm text-blue-400 hover:text-blue-300 transition-colors">
-        Grade de Programação &rarr;
+      @if (auth.isAdmin()) {
+        <a routerLink="/tv/grade"
+           class="ml-auto text-sm text-blue-400 hover:text-blue-300 transition-colors">
+          Grade de Programação &rarr;
+        </a>
+      }
+      <a routerLink="/tv/mosaico"
+         class="text-sm text-blue-400 hover:text-blue-300 transition-colors">
+        Mosaico &rarr;
+      </a>
+      <a routerLink="/tv/ao-vivo"
+         class="text-sm text-blue-400 hover:text-blue-300 transition-colors">
+        Ao Vivo &rarr;
       </a>
     }
   </div>

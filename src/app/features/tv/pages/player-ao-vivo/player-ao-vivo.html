@@ -1,42 +1,11 @@
-<div class="tv-room">
+<div class="tv-room" [class.tile-mode]="tileMode()"
+     [style.--tv-viewport-height]="alturaViewport() + 'px'">
 
   <div class="ao-vivo-main">
 
   <div class="tv-stage">
 
-  <!-- FIXED QR LEFT -->
-  <aside class="qr-fixed-col qr-fixed-left">
-    @for (coin of leftCoins; track coin.key) {
-      <div class="crypto-card" [style.--coin-color]="coin.color" style="cursor: pointer;" (click)="aoClicarQr(coin)">
-        <p class="crypto-coin-name">{{ coin.name }}</p>
-        <div class="crypto-qr-placeholder">
-          @if (qrDataUrl(coin.address); as url) {
-            <img [src]="url" [alt]="coin.name + ' QR'" class="crypto-qr-svg">
-          } @else {
-            <svg viewBox="0 0 100 100" class="crypto-qr-svg"><rect width="100" height="100" fill="#fff" rx="4"/><text x="50" y="54" text-anchor="middle" font-size="11" fill="#000" font-family="monospace">QR CODE</text></svg>
-          }
-        </div>
-      </div>
-    }
-  </aside>
-
-  <!-- FIXED QR RIGHT -->
-  <aside class="qr-fixed-col qr-fixed-right">
-    @for (coin of rightCoins; track coin.key) {
-      <div class="crypto-card" [style.--coin-color]="coin.color" style="cursor: pointer;" (click)="aoClicarQr(coin)">
-        <p class="crypto-coin-name">{{ coin.name }}</p>
-        <div class="crypto-qr-placeholder">
-          @if (qrDataUrl(coin.address); as url) {
-            <img [src]="url" [alt]="coin.name + ' QR'" class="crypto-qr-svg">
-          } @else {
-            <svg viewBox="0 0 100 100" class="crypto-qr-svg"><rect width="100" height="100" fill="#fff" rx="4"/><text x="50" y="54" text-anchor="middle" font-size="11" fill="#000" font-family="monospace">QR CODE</text></svg>
-          }
-        </div>
-      </div>
-    }
-  </aside>
-
-  @if (loading()) {
+    @if (loading()) {
       <div class="tv-set">
         <div class="tv-bezel-top"></div>
         <div class="tv-screen tv-center">
@@ -45,7 +14,7 @@
             <span class="text-sm text-gray-400 font-medium">Sintonizando...</span>
           </div>
         </div>
-        <div class="tv-bezel-bottom"><span class="tv-brand-bottom">H V S</span></div>
+        <div class="tv-bezel-bottom"></div>
       </div>
   } @else if (!currentBloco()) {
       <div class="tv-set">
@@ -56,9 +25,186 @@
           <p class="text-sm text-gray-500 mt-1">Nenhum programa no ar agora</p>
           <p class="text-xs text-gray-600 mt-1 font-mono">{{ nowTimeFormatted }} &middot; {{ currentFaixa }}</p>
         </div>
-        <div class="tv-bezel-bottom"><span class="tv-brand-bottom">H V S</span></div>
+        <div class="tv-bezel-bottom"></div>
       </div>
   } @else {
+
+      <div class="tv-viewport">
+      <!-- TV SET -->
+      <div class="tv-set">
+        <div class="tv-bezel-top"></div>
+
+        <!-- 3 QR codes de cada lado, com a mesma altura da tela da televisão -->
+        <div class="qr-rail qr-rail-left" aria-label="Doações por cripto — esquerda">
+          @for (coin of qrEsquerda; track coin.key) {
+            <button type="button" class="qr-card" [style.--coin]="coin.color"
+                    (click)="aoClicarQr(coin)"
+                    [attr.title]="'Abrir carteira ou copiar endereço: ' + coin.name">
+              <span class="qr-coin">
+                <span class="qr-dot"></span>{{ coin.symbol }}
+                <span class="qr-coin-name">{{ coin.name }}</span>
+              </span>
+              @if (qrDataUrl(coin.address); as url) {
+                <img class="qr-img" [src]="url" [alt]="'QR code ' + coin.name" />
+              } @else {
+                <span class="qr-placeholder">{{ coin.address ? 'AGUARDE' : 'EM BREVE' }}</span>
+              }
+              <span class="qr-copy">{{ copiedAddress() === coin.key ? 'COPIADO!' : enderecoCurto(coin) }}</span>
+            </button>
+          }
+        </div>
+
+        <div #playerWrap class="tv-screen select-none" (contextmenu)="$event.preventDefault()" (pointermove)="onScreenPointerMove($event)" (pointerleave)="onScreenPointerLeave($event)" (click)="onScreenClick($event)" [class.hide-cursor]="isFullscreen() && !showFsUi()">
+
+          @if (videoUrl()) {
+            <video
+              #videoPlayer
+              [src]="videoUrl()"
+              (loadeddata)="onVideoLoaded()"
+              (loadstart)="videoLoading.set(true)"
+              (canplay)="onVideoCanPlay()"
+              (playing)="onPlayState(true)"
+              (pause)="onPauseBlocked()"
+              (ended)="onVideoEnded()"
+              (seeking)="onSeeking()"
+              (play)="onPlayState(true)"
+              (error)="onVideoError()"
+              preload="metadata"
+              playsinline
+              class="tv-video"></video>
+          } @else if (!videoUrl()) {
+            <div class="tv-center">
+              <div class="w-6 h-6 border-2 border-red-400 border-t-transparent rounded-full animate-spin"></div>
+            </div>
+          }
+
+          @if (videoLoading() && !videoError()) {
+            <div class="tv-center tv-overlay">
+              <div class="w-5 h-5 border-2 border-red-400 border-t-transparent rounded-full animate-spin"></div>
+            </div>
+          } @else if (videoError()) {
+            <div class="tv-center tv-overlay">
+              <span class="text-5xl block mb-2">⚠️</span>
+              <p class="text-yellow-400">{{ videoError() }}</p>
+              <p class="text-xs text-gray-500 mt-1">tentando reconectar…</p>
+            </div>
+          }
+
+        @if (freeGapActive) {
+          @let prox = blocoProximoSlate;
+          @let gap = freeGapSec;
+          <div class="free-countdown-overlay">
+            <div class="tv-scroll">
+              <span class="text-5xl block mb-2">⏳</span>
+              @if (propagandaActive) {
+                <p class="text-sm text-yellow-400 uppercase tracking-widest font-semibold">Propaganda</p>
+                <p class="text-4xl font-mono font-bold text-yellow-400 my-1">{{ formatTime(propagandaSec) }}</p>
+                <p class="text-xs text-gray-500">{{ propagandaAtual?.aNome }}<span class="prop-count"> · {{ propagandaLabel }}</span></p>
+              } @else {
+                <p class="text-sm text-gray-400 uppercase tracking-widest font-semibold">Tempo livre</p>
+                <p class="text-4xl font-mono font-bold text-yellow-400 my-1">{{ formatTime(tempoLivreSec) }}</p>
+                <p class="text-xs text-gray-500 slate-gap-hint">fim do bloco atual + início do próximo</p>
+              }
+              <div class="slate slate-next">
+                <p class="slate-kicker">A seguir</p>
+                @if (prox) {
+                  <p class="slate-title">{{ prox.aPrograma?.aNome }} <span class="slate-hora">{{ prox.aHorario?.substring(0, 5) }}</span></p>
+                } @else {
+                  <p class="slate-title">Fim da grade de hoje</p>
+                }
+                @if (episodioProximoSlate; as ep) {
+                  <p class="slate-ep">
+                    @if (ep.aTemporada) {
+                      <span class="font-mono font-bold">T{{ ep.aTemporada.toString().padStart(2, '0') }}</span>
+                    }
+                    @if (ep.aNumero) {
+                      <span class="font-mono font-bold">E{{ ep.aNumero.toString().padStart(2, '0') }}</span>
+                    }
+                    @if (ep.aTitulo) {
+                      <span class="ml-1">{{ ep.aTitulo }}</span>
+                    }
+                  </p>
+                }
+                <p class="slate-sub"><span class="font-mono font-bold text-yellow-300">{{ formatTime(gap) }}</span> de intervalo antes de <span class="font-bold text-white">{{ prox?.aPrograma?.aNome ?? '' }}</span> começar</p>
+              </div>
+            </div>
+          </div>
+        } @else if (!videoUrl()) {
+          <div class="tv-center">
+            <div class="w-6 h-6 border-2 border-red-400 border-t-transparent rounded-full animate-spin"></div>
+          </div>
+        }
+
+        <!-- OSD -->
+        <div class="osd-top" [class.fs-hidden]="uiHidden()">
+          <div class="osd-left">
+            <span class="osd-ch">{{ channelNumber }}</span>
+            <div class="min-w-0">
+              <p class="osd-prog">{{ liveDisplayNome }}</p>
+              <p class="osd-sub">{{ currentBloco()?.aHorario?.substring(0, 5) }} &middot; {{ currentFaixa }} &middot; {{ isReprise() ? 'Reprise' : 'Inédito' }}</p>
+            </div>
+          </div>
+          <div class="osd-right">
+            <span class="osd-clock">{{ nowTimeFormatted }}</span>
+          </div>
+        </div>
+        <div class="tv-scanlines"></div>
+
+        <!-- Só no tile do mosaico: som por tile (um por vez, coordenação
+             fica com o mosaico). stopPropagation: sem ele o clique navega. -->
+        @if (tileMode()) {
+          <button type="button" class="tile-som" (click)="alternarSomTile($event)"
+                  [title]="isMuted() ? 'Ligar som' : 'Desligar som'"
+                  [attr.aria-label]="isMuted() ? 'Ligar som' : 'Desligar som'">
+            {{ isMuted() ? '🔇' : '🔊' }}
+          </button>
+        }
+
+        <div class="live-controls" [class.fs-hidden]="uiHidden()">
+          <span class="live-badge"><span class="live-dot"></span>AO VIVO</span>
+          <div class="flex-1"></div>
+          <button (click)="toggleMute()" class="live-btn" aria-label="Mudo">{{ isMuted() ? '🔇' : '🔊' }}</button>
+          <input type="range" min="0" max="1" step="0.05" [value]="volume()" (input)="onVolumeInput($event)" class="live-volume" aria-label="Volume" />
+          @if (!tileMode() && auth.isAdmin()) {
+            <select class="live-quality" [value]="playerQuality.config().aCodigo"
+                    (change)="alterarQualidade($event)"
+                    aria-label="Qualidade do vídeo"
+                    title="Qualidade do vídeo para todos os espectadores">
+              <option value="baixo">baixo</option>
+              <option value="medio">médio</option>
+              <option value="alto">alto (HD)</option>
+            </select>
+          }
+          <button (click)="toggleFullscreen()" class="live-btn" aria-label="Tela cheia">⛶</button>
+        </div>
+      </div>
+
+        <div class="qr-rail qr-rail-right" aria-label="Doações por cripto — direita">
+          @for (coin of qrDireita; track coin.key) {
+            <button type="button" class="qr-card" [style.--coin]="coin.color"
+                    (click)="aoClicarQr(coin)"
+                    [attr.title]="'Abrir carteira ou copiar endereço: ' + coin.name">
+              <span class="qr-coin">
+                <span class="qr-dot"></span>{{ coin.symbol }}
+                <span class="qr-coin-name">{{ coin.name }}</span>
+              </span>
+              @if (qrDataUrl(coin.address); as url) {
+                <img class="qr-img" [src]="url" [alt]="'QR code ' + coin.name" />
+              } @else {
+                <span class="qr-placeholder">{{ coin.address ? 'AGUARDE' : 'EM BREVE' }}</span>
+              }
+              <span class="qr-copy">{{ copiedAddress() === coin.key ? 'COPIADO!' : enderecoCurto(coin) }}</span>
+            </button>
+          }
+        </div>
+
+        <!-- Chat: quarta coluna, à direita dos QR codes (desktop). No celular
+             uma segunda instância aparece abaixo do título do anime. -->
+        <app-tv-chat class="chat-desktop" />
+
+      </div><!-- /tv-set -->
+
+      </div><!-- /tv-viewport -->
 
       <!-- EPG BAR -->
       <div class="epg-bar">
@@ -91,132 +237,10 @@
             </div>
           </div>
         </div>
-        <div class="epg-card epg-next">
-          <p class="epg-kicker next">○ Logo após</p>
-          @if (nextBloco?.aPrograma) {
-            <p class="text-sm font-bold text-white truncate mt-1.5">{{ nextBloco!.aPrograma!.aNome }}</p>
-            <p class="text-[11px] text-gray-500 font-mono mt-0.5">{{ nextBloco!.aHorario?.substring(0, 5) }}</p>
-          } @else {
-            <p class="text-xs text-gray-500 mt-1.5">Fim da grade de hoje</p>
-          }
-        </div>
       </div>
 
-      <!-- TV SET -->
-      <div class="tv-set">
-        <div class="tv-bezel-top"></div>
-
-        <div #playerWrap class="tv-screen select-none" (contextmenu)="$event.preventDefault()" (mousemove)="onFsMouseMove($event)" (mouseleave)="onFsMouseLeave()" (click)="onScreenClick()" [class.hide-cursor]="isFullscreen() && !showFsUi()">
-
-          @if (videoUrl()) {
-            <video
-              #videoPlayer
-              [src]="videoUrl()"
-              (loadeddata)="onVideoLoaded()"
-              (loadstart)="videoLoading.set(true)"
-              (waiting)="videoLoading.set(true)"
-              (stalled)="videoLoading.set(true)"
-              (canplay)="videoLoading.set(false)"
-              (playing)="videoLoading.set(false); videoError.set(null)"
-              (seeking)="onSeeking()"
-              (play)="onPlayState(true)"
-              (pause)="onPauseBlocked()"
-              (ended)="onVideoEnded()"
-              (error)="onVideoError()"
-              preload="auto"
-              playsinline
-              class="tv-video">
-            </video>
-
-            @if (videoLoading() && !videoError()) {
-              <div class="tv-center tv-overlay">
-                <span class="text-5xl block mb-2">📡</span>
-                <p class="text-gray-400">Carregando vídeo...</p>
-              </div>
-            } @else if (videoError()) {
-              <div class="tv-center tv-overlay">
-                <span class="text-5xl block mb-2">⚠️</span>
-                <p class="text-yellow-400">{{ videoError() }}</p>
-                <p class="text-xs text-gray-500 mt-1">tentando reconectar…</p>
-              </div>
-            }
-          }
-
-          @if (freeGapActive) {
-            @let prox = blocoProximoSlate;
-            @let gap = freeGapSec;
-            <div class="free-countdown-overlay">
-              <div class="tv-scroll">
-                <span class="text-5xl block mb-2">⏳</span>
-                @if (propagandaActive) {
-                  <p class="text-sm text-yellow-400 uppercase tracking-widest font-semibold">Propaganda</p>
-                  <p class="text-4xl font-mono font-bold text-yellow-400 my-1">{{ formatTime(propagandaSec) }}</p>
-                  <p class="text-xs text-gray-500">{{ propagandaAtual?.aNome }}<span class="prop-count"> · {{ propagandaLabel }}</span></p>
-                } @else {
-                  <p class="text-sm text-gray-400 uppercase tracking-widest font-semibold">Tempo livre</p>
-                  <p class="text-4xl font-mono font-bold text-yellow-400 my-1">{{ formatTime(tempoLivreSec) }}</p>
-                  <p class="text-xs text-gray-500">fim do bloco atual + início do próximo</p>
-                }
-                <div class="slate slate-next">
-                  <p class="slate-kicker">A seguir</p>
-                  @if (prox) {
-                    <p class="slate-title">{{ prox.aPrograma?.aNome }} <span class="slate-hora">{{ prox.aHorario?.substring(0, 5) }}</span></p>
-                  } @else {
-                    <p class="slate-title">Fim da grade de hoje</p>
-                  }
-                  @if (episodioProximoSlate; as ep) {
-                    <p class="slate-ep">
-                      @if (ep.aTemporada) {
-                        <span class="font-mono font-bold">T{{ ep.aTemporada.toString().padStart(2, '0') }}</span>
-                      }
-                      @if (ep.aNumero) {
-                        <span class="font-mono font-bold">E{{ ep.aNumero.toString().padStart(2, '0') }}</span>
-                      }
-                      @if (ep.aTitulo) {
-                        <span class="ml-1">{{ ep.aTitulo }}</span>
-                      }
-                    </p>
-                  }
-                  <p class="slate-sub"><span class="font-mono font-bold text-yellow-300">{{ formatTime(gap) }}</span> de intervalo antes de <span class="font-bold text-white">{{ prox?.aPrograma?.aNome ?? '' }}</span> começar</p>
-                </div>
-              </div>
-            </div>
-          } @else if (!videoUrl()) {
-            <div class="tv-center">
-              <span class="text-6xl block mb-3">🎬</span>
-              <p class="text-gray-500">Carregando vídeo...</p>
-            </div>
-          }
-
-          <!-- OSD -->
-          <div class="osd-top" [class.fs-hidden]="uiHidden()">
-            <div class="osd-left">
-              <span class="osd-ch">{{ channelNumber }}</span>
-              <div class="min-w-0">
-                <p class="osd-prog">{{ liveDisplayNome }}</p>
-                <p class="osd-sub">{{ currentBloco()?.aHorario?.substring(0, 5) }} &middot; {{ currentFaixa }} &middot; {{ isReprise() ? 'Reprise' : 'Inédito' }}</p>
-              </div>
-            </div>
-            <div class="osd-right">
-              <span class="osd-clock">{{ nowTimeFormatted }}</span>
-              <span class="osd-live"><span class="live-dot"></span>AO VIVO</span>
-            </div>
-          </div>
-          <div class="tv-scanlines"></div>
-
-          <div class="live-controls" [class.fs-hidden]="uiHidden()">
-            <span class="live-badge"><span class="live-dot"></span>AO VIVO</span>
-            <div class="flex-1"></div>
-            <button (click)="toggleMute()" class="live-btn" aria-label="Mudo">{{ isMuted() ? '🔇' : '🔊' }}</button>
-            <input type="range" min="0" max="1" step="0.05" [value]="volume()" (input)="onVolumeInput($event)" class="live-volume" aria-label="Volume" />
-            <button (click)="toggleFullscreen()" class="live-btn" aria-label="Tela cheia">⛶</button>
-          </div>
-        </div>
-
-        <div class="tv-bezel-bottom">
-          <span class="tv-brand-bottom">H V S</span>
-        </div>
-      </div><!-- /tv-set -->
+      <!-- No celular o chat fica imediatamente abaixo do bloco "Agora". -->
+      <app-tv-chat class="chat-mobile" />
 
       <!-- INFO GRID -->
       <div class="tv-below">
@@ -232,6 +256,7 @@
               @if (programaDetalhe()?.aTituloAlternativo) {
                 <p class="text-xs text-gray-400 mt-0.5">{{ programaDetalhe()!.aTituloAlternativo }}</p>
               }
+
               <div class="flex flex-wrap items-center gap-1.5 mt-2">
                 @if (programaDetalhe()?.aClassificacaoEtariaDesc) {
                   <span class="text-[11px] font-bold px-1.5 py-0.5 rounded" [class]="classificacaoBadgeClass(programaDetalhe()?.aClassificacaoEtariaDesc)">{{ programaDetalhe()!.aClassificacaoEtariaDesc }}</span>
@@ -243,7 +268,7 @@
                   <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-gray-700 text-gray-200">{{ programaDetalhe()!.aTipoCode }}</span>
                 }
                 @if (currentBloco()!.aGrade) {
-                  <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-blue-900/50 border border-blue-700 text-blue-200">{{ currentBloco()!.aGrade!.aNome }}</span>
+                  <span class="text-[11px] font-semibold px-2 py-2 rounded-full bg-blue-900/50 border border-blue-700 text-blue-200">{{ currentBloco()!.aGrade!.aNome }}</span>
                 }
                 <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-gray-700 text-gray-200">{{ isReprise() ? 'Reprise' : 'Inédito' }}</span>
               </div>
@@ -258,9 +283,9 @@
                 @if (programaDetalhe()?.aSinopse) {
                   <p class="text-xs text-gray-300 leading-relaxed">{{ programaDetalhe()!.aSinopse }}</p>
                 } @else if (programaErro()) {
-                  <p class="text-xs text-gray-600 italic">Não foi possível carregar a sinopse.</p>
+                  <p class="text-xs text-gray-600 italic">Nǜo foi possivel carregar a sinopse.</p>
                 } @else if (programaDetalhe()) {
-                  <p class="text-xs text-gray-600 italic">Sinopse não disponível para este programa.</p>
+                  <p class="text-xs text-gray-600 italic">Sinopse nǜo disponivel para este programa.</p>
                 } @else {
                   <p class="text-xs text-gray-600 italic">Carregando sinopse...</p>
                 }
@@ -375,48 +400,11 @@
 
   }
 
-  @if (qrModalOpen()) {
-    <div class="qr-modal-backdrop" (click)="closeQrModal()">
-      <div class="qr-modal-panel" (click)="$event.stopPropagation()">
-        <button class="qr-modal-close" (click)="closeQrModal()" aria-label="Fechar">✕</button>
-        @if (selectedQr(); as qr) {
-          <p class="qr-modal-coin" [style.color]="qr.color">{{ qr.name }}</p>
-          <div class="qr-modal-qr" (click)="aoClicarQrModal(qr)" title="Clique para abrir a carteira">
-            @if (qrDataUrl(qr.address); as url) {
-              <img [src]="url" [alt]="qr.name + ' QR'" class="crypto-qr-svg">
-            } @else {
-              <svg viewBox="0 0 100 100" class="crypto-qr-svg"><rect width="100" height="100" fill="#fff" rx="4"/><text x="50" y="54" text-anchor="middle" font-size="11" fill="#000" font-family="monospace">QR CODE</text></svg>
-            }
-          </div>
-          @if (qr.address) {
-            <code class="qr-modal-addr">{{ qr.address }}</code>
-            <button class="qr-modal-copy" [class.copied]="copiedAddress() === qr.address"
-                    (click)="copiarEndereco(qr.address)">
-              {{ copiedAddress() === qr.address ? 'Copiado' : 'Copiar endereço' }}
-            </button>
-            @if (podePagarComPhantom(qr)) {
-              <div class="qr-modal-pay">
-                <p class="qr-modal-pay-title">Pagar com Phantom</p>
-                <div class="qr-modal-values">
-                  @for (v of valoresSol; track v) {
-                    <button type="button" class="qr-modal-value" (click)="pagarSolanaValor(qr.address, v)">
-                      {{ v }} SOL
-                    </button>
-                  }
-                </div>
-              </div>
-            }
-            <p class="qr-modal-hint">Escaneie, clique no QR para abrir a carteira ou copie o endereço</p>
-          } @else {
-            <p class="qr-modal-hint">Carteira ainda não configurada (environment.donations).</p>
-          }
-        }
-      </div>
-    </div>
-  }
-  @if (avisoCarteira(); as aviso) {
-    <div class="metamask-toast" role="status">{{ aviso }}</div>
-  }
   </div><!-- /tv-stage -->
+
+  @if (avisoCarteira()) {
+    <div class="metamask-toast" role="status">{{ avisoCarteira() }}</div>
+  }
+
   </div><!-- /ao-vivo-main -->
 </div>

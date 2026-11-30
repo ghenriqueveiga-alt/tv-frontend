@@ -7,6 +7,7 @@ import { PropagandaService, PropagandaPosicaoCode } from '../../services/propaga
 import { PropagandaModal, PropagandaContexto, sobrasCentralizadas } from './propaganda-modal';
 import { LinhaVermelhaService } from '../../services/linha-vermelha.service';
 import { ServerTimeService } from '../../../../core/services/server-time.service';
+import { GradeThemeService, TemaGrade } from '../../../../core/services/grade-theme.service';
 import { environment } from '../../../../../environments/environment';
 import {
   duracaoPacote,
@@ -71,40 +72,6 @@ interface IntervaloQuadrado {
   capC: number;
   capB: number;
 }
-
-/** Cores base do estilo da grade: só estas viram <input type="color"> no painel
- *  🎨 e são injetadas no template como as variáveis --g-*; todo o resto (texto
- *  secundário, superfície alternada, hovers) o CSS deriva com color-mix. */
-interface TemaGrade {
-  /** Fundo da página. */
-  bg: string;
-  /** Header, cards, cabeçalho de dia e barra de páginas. */
-  surface: string;
-  border: string;
-  text: string;
-  /** Aba ativa, setas, ícone do header e "hoje". */
-  accent: string;
-  /** Barra vermelha do horário atual. */
-  now: string;
-}
-
-/** Temas prontos: um clique troca as 6 cores de uma vez. */
-const TEMAS: { id: string; nome: string; cores: TemaGrade }[] = [
-  { id: 'claro', nome: 'Claro', cores: { bg: '#f8fafc', surface: '#ffffff', border: '#e2e8f0', text: '#0f172a', accent: '#0f172a', now: '#ef4444' } },
-  { id: 'escuro', nome: 'Escuro', cores: { bg: '#0f172a', surface: '#1e293b', border: '#334155', text: '#e2e8f0', accent: '#2563eb', now: '#ef4444' } },
-  { id: 'noturno', nome: 'Noturno', cores: { bg: '#0b1120', surface: '#131c31', border: '#24304d', text: '#dbeafe', accent: '#3b82f6', now: '#f43f5e' } },
-  { id: 'contraste', nome: 'Contraste', cores: { bg: '#ffffff', surface: '#ffffff', border: '#000000', text: '#000000', accent: '#000000', now: '#d00000' } },
-];
-
-/** Ordem e rótulo dos campos de cor do painel. */
-const CAMPOS_TEMA: { chave: keyof TemaGrade; nome: string }[] = [
-  { chave: 'bg', nome: 'Fundo' },
-  { chave: 'surface', nome: 'Cards' },
-  { chave: 'border', nome: 'Bordas' },
-  { chave: 'text', nome: 'Texto' },
-  { chave: 'accent', nome: 'Destaque' },
-  { chave: 'now', nome: 'Barra agora' },
-];
 
 @Component({
   selector: 'app-grade',
@@ -474,56 +441,28 @@ export class Grade implements OnInit, OnDestroy {
   ];
 
   /* ── Estilo da grade (botão 🎨) ──────────────────────────────────────────
-     Preset + sobrescrições livres, gravados no localStorage. Lido no campo
-     inicializador (antes do primeiro render) para não piscar no tema salvo. */
-  private static readonly TEMA_KEY = 'grade-tema';
+     Preset + sobrescrições vivem no GradeThemeService (fonte única
+     compartilhada com o header, que reage ao vivo às trocas); aqui ficam o
+     painel (aberto/fechado) e a fachada que o template já conhece. */
+  private readonly temaSvc = inject(GradeThemeService);
 
-  private static lerTema(): { id: string; custom: Partial<TemaGrade> | null } {
-    const padrao = { id: 'claro', custom: null } as const;
-    try {
-      const bruto = localStorage.getItem(Grade.TEMA_KEY);
-      if (!bruto) return { ...padrao };
-      const dados = JSON.parse(bruto) as { id?: unknown; custom?: unknown };
-      const id = typeof dados.id === 'string' && TEMAS.some((t) => t.id === dados.id) ? dados.id : 'claro';
-      const custom = dados.custom && typeof dados.custom === 'object'
-        ? (dados.custom as Partial<TemaGrade>)
-        : null;
-      return { id, custom };
-    } catch {
-      return { ...padrao };
-    }
-  }
-
-  private readonly temaSalvo = Grade.lerTema();
-
-  readonly temas = TEMAS;
-  readonly camposTema = CAMPOS_TEMA;
+  readonly temas = this.temaSvc.temas;
+  readonly camposTema = this.temaSvc.camposTema;
   readonly temaPainel = signal(false);
-  readonly temaId = signal<string>(this.temaSalvo.id);
-  readonly temaCustom = signal<Partial<TemaGrade> | null>(this.temaSalvo.custom);
-
-  /** Cores efetivas: preset escolhido + o que o usuário sobrescreveu. */
-  readonly tema = computed<TemaGrade>(() => {
-    const preset = TEMAS.find((t) => t.id === this.temaId()) ?? TEMAS[0];
-    return { ...preset.cores, ...(this.temaCustom() ?? {}) };
-  });
+  readonly temaId = this.temaSvc.temaId;
+  readonly temaCustom = this.temaSvc.temaCustom;
+  readonly tema = this.temaSvc.tema;
 
   escolherTema(id: string): void {
-    this.temaId.set(id);
-    this.temaCustom.set(null);
-    this.salvarTema();
+    this.temaSvc.escolherTema(id);
   }
 
   aplicarCor(chave: keyof TemaGrade, valor: string): void {
-    if (!valor) return;
-    this.temaCustom.set({ ...(this.temaCustom() ?? {}), [chave]: valor });
-    this.salvarTema();
+    this.temaSvc.aplicarCor(chave, valor);
   }
 
   restaurarTema(): void {
-    this.temaId.set('claro');
-    this.temaCustom.set(null);
-    this.salvarTema();
+    this.temaSvc.restaurarTema();
   }
 
   alternarPainelTema(): void {
@@ -537,14 +476,6 @@ export class Grade implements OnInit, OnDestroy {
     const alvo = ev.target as HTMLElement | null;
     if (alvo?.closest('.tema-painel, .tema-btn')) return;
     this.temaPainel.set(false);
-  }
-
-  private salvarTema(): void {
-    try {
-      localStorage.setItem(Grade.TEMA_KEY, JSON.stringify({ id: this.temaId(), custom: this.temaCustom() }));
-    } catch {
-      // Navegador em modo privado: o tema vale só nesta sessão.
-    }
   }
 
   ngOnInit(): void {
@@ -2226,13 +2157,14 @@ export class Grade implements OnInit, OnDestroy {
     const diaAtual = this.linhaService.diaIdx() ?? this.nowDayIndex;
     this.nowLineOverride.set(horario);
     this.linhaService.definir(horario, this.currentPage(), diaAtual);
-    this.scrollParaSlot(horario);
+    this.scrollParaSlot(horario, diaAtual);
   }
 
   linhaParaDia(idx: number): void {
     const slot = this.nowLineOverride() ?? this.nowTimeSlot();
     this.nowLineOverride.set(slot);
     this.linhaService.definir(slot, this.currentPage(), idx);
+    this.scrollParaSlot(slot, idx);
   }
 
   linhaParaAgora(): void {
@@ -2243,7 +2175,10 @@ export class Grade implements OnInit, OnDestroy {
     this.scrollParaSlot(slot);
   }
 
-  private scrollParaSlot(slot: string): void {
+  /** Rola o contêiner da grade até a linha vermelha: vertical centralizando o
+   *  slot e, quando vier `diaIdx`, horizontal centralizando a coluna do dia —
+   *  os dois eixos no MESMO scrollTo (chamadas separadas se anulam no smooth). */
+  private scrollParaSlot(slot: string, diaIdx?: number): void {
     const labels = document.querySelectorAll('.time-label');
     for (const el of Array.from(labels)) {
       if ((el.textContent ?? '').trim().startsWith(slot)) {
@@ -2255,7 +2190,15 @@ export class Grade implements OnInit, OnDestroy {
           const cRect = container.getBoundingClientRect();
           const eRect = htmlEl.getBoundingClientRect();
           const delta = eRect.top - cRect.top - cRect.height / 2 + eRect.height / 2;
-          container.scrollTo({ top: container.scrollTop + delta, behavior: 'smooth' });
+          let left: number | undefined;
+          if (diaIdx != null) {
+            const coluna = document.querySelectorAll('.day-header')[diaIdx] as HTMLElement | undefined;
+            if (coluna) {
+              const kRect = coluna.getBoundingClientRect();
+              left = container.scrollLeft + (kRect.left - cRect.left) - (cRect.width - kRect.width) / 2;
+            }
+          }
+          container.scrollTo({ top: container.scrollTop + delta, left, behavior: 'smooth' });
         } else {
           htmlEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
         }

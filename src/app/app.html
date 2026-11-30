@@ -1,13 +1,14 @@
-@if (!isTvRoute()) {
+@if (showHeader()) {
   <app-header />
 }
-<main [class.no-header]="isTvRoute()">
+<main [class.no-header]="!showHeader()">
   <router-outlet />
 </main>
 @if (!isTvRoute()) {
   <app-footer />
 }
 <app-cart-drawer />
+<app-auth-modal />
 
 @if (fav.showAuthModal()) {
   <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/50" (click)="fav.closeAuthModal()">
@@ -19,10 +20,10 @@
       </div>
 
       <div class="mt-6 space-y-3">
-        <button (click)="fav.goLogin()" class="w-full bg-blue-600 text-white font-semibold py-3 rounded-lg hover:bg-blue-700 transition-colors cursor-pointer">
+        <button (click)="fav.closeAuthModal(); authModal.abrir('login')" class="w-full bg-blue-600 text-white font-semibold py-3 rounded-lg hover:bg-blue-700 transition-colors cursor-pointer">
           Fazer Login
         </button>
-        <button (click)="fav.goRegister()" class="w-full bg-white text-blue-600 font-semibold py-3 rounded-lg border-2 border-blue-600 hover:bg-blue-50 transition-colors cursor-pointer">
+        <button (click)="fav.closeAuthModal(); authModal.abrir('register')" class="w-full bg-white text-blue-600 font-semibold py-3 rounded-lg border-2 border-blue-600 hover:bg-blue-50 transition-colors cursor-pointer">
           Cadastrar
         </button>
         <button (click)="fav.closeAuthModal()" class="w-full text-gray-500 text-sm py-2 hover:text-gray-700 transition-colors cursor-pointer">

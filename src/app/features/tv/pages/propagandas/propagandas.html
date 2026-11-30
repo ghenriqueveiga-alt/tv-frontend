@@ -1,0 +1,287 @@
+<div class="min-h-screen" style="background: linear-gradient(180deg, #0f172a 0%, #020617 50%, #0f172a 100%);">
+
+  <!-- Header -->
+  <div style="background: linear-gradient(135deg, rgba(15,23,42,0.95) 0%, rgba(30,41,59,0.9) 100%); border-bottom: 1px solid rgba(148,163,184,0.08); backdrop-filter: blur(12px);"
+       class="px-6 py-4 flex items-center gap-4">
+    <div class="flex items-center gap-3">
+      <div style="background: linear-gradient(135deg, #8b5cf6, #ec4899);"
+           class="w-9 h-9 rounded-xl flex items-center justify-center shadow-lg">
+        <span class="text-lg">📢</span>
+      </div>
+      <div>
+        <h1 class="text-base font-bold text-white tracking-tight">Propagandas</h1>
+        <p class="text-[10px] text-gray-500 mt-0.5">Cadastre propagandas em lote nos dias da grade</p>
+      </div>
+    </div>
+    <div class="ml-auto flex items-center gap-3">
+      @if (auth.isAdmin()) {
+        <a routerLink="/tv/grade"
+           class="text-xs text-gray-400 hover:text-white transition-colors flex items-center gap-1 px-3 py-1.5 rounded-lg hover:bg-white/5">
+          &larr; Grade
+        </a>
+      }
+      <a routerLink="/tv/ao-vivo"
+         class="flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold transition-all"
+         style="background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.2); color: #fca5a5;">
+        <span class="w-2 h-2 rounded-full bg-red-500 animate-pulse"></span>
+        Ao Vivo
+      </a>
+      <a routerLink="/tv/mosaico"
+         class="flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold transition-all"
+         style="background: rgba(59,130,246,0.1); border: 1px solid rgba(59,130,246,0.25); color: #93c5fd;">
+        ▦ Mosaico
+      </a>
+    </div>
+  </div>
+
+  <div class="max-w-5xl mx-auto px-6 py-6 space-y-6">
+
+    <!-- Erro -->
+    @if (erro()) {
+      <div class="rounded-xl px-4 py-3 text-xs"
+           style="background: rgba(239,68,68,0.08); border: 1px solid rgba(239,68,68,0.25); color: #fca5a5;">
+        {{ erro() }}
+      </div>
+    }
+
+    <!-- Resultado do lote -->
+    @if (resultado(); as res) {
+      <div class="rounded-xl px-4 py-3 text-xs space-y-2"
+           style="background: rgba(34,197,94,0.06); border: 1px solid rgba(34,197,94,0.25); color: #86efac;">
+        <div class="font-semibold">
+          ✅ {{ res.aCriadas.length }} propaganda(s) criada(s) em {{ res.aIgnorados.length === 0 ? 'todos os dias' : res.aCriadas.length + ' dia(s)' }}.
+        </div>
+        @if (res.aCriadas.length) {
+          <div class="flex flex-wrap gap-1.5">
+            @for (item of res.aCriadas; track item.aId) {
+              <span class="px-2 py-0.5 rounded-md" style="background: rgba(34,197,94,0.12); border: 1px solid rgba(34,197,94,0.2);">
+                {{ item.aDiaSemana }} · #{{ item.aId }}
+              </span>
+            }
+          </div>
+        }
+        @if (res.aIgnorados.length) {
+          <div style="color: #fcd34d;">
+            ⚠️ Dias ignorados (sem bloco naquele horário/página): {{ res.aIgnorados.join(', ') }}
+          </div>
+        }
+        <button type="button" (click)="limparFormulario()"
+                class="mt-1 px-3 py-1 rounded-lg text-[11px] font-semibold transition-colors"
+                style="background: rgba(255,255,255,0.05); border: 1px solid rgba(148,163,184,0.2); color: #cbd5e1;">
+          Novo lote
+        </button>
+      </div>
+    }
+
+    <!-- Formulário -->
+    <div class="rounded-2xl p-5 space-y-5"
+         style="background: rgba(15,23,42,0.7); border: 1px solid rgba(148,163,184,0.1);">
+
+      <h2 class="text-sm font-bold text-white">Nova propaganda em lote</h2>
+
+      <!-- Vídeo: arquivo ou URL -->
+      <div class="space-y-3">
+        <label class="block text-[11px] uppercase tracking-widest font-semibold text-gray-500">Vídeo</label>
+
+        @if (arquivoSel(); as arq) {
+          <div class="flex items-center gap-3 rounded-xl px-3 py-2"
+               style="background: rgba(34,197,94,0.06); border: 1px solid rgba(34,197,94,0.25);">
+            <span class="text-lg">🎬</span>
+            <div class="flex-1 min-w-0">
+              <div class="text-xs font-semibold text-white truncate">{{ arq.aNome }}</div>
+              <div class="text-[10px] text-gray-500">
+                {{ (arq.aTamanho / (1024 * 1024)).toFixed(1) }} MB
+                @if (arq.aDuracaoSeg) { · {{ formatarDuracao(arq.aDuracaoSeg) }} }
+              </div>
+            </div>
+            @if (!enviando()) {
+              <button type="button" (click)="limparArquivo()"
+                      class="text-[11px] text-gray-400 hover:text-white transition-colors px-2 py-1 rounded-lg hover:bg-white/5">
+                Remover
+              </button>
+            }
+          </div>
+        } @else {
+          <div class="flex items-center gap-3">
+            <label class="cursor-pointer text-xs font-semibold px-4 py-2 rounded-xl transition-all"
+                   style="background: rgba(139,92,246,0.12); border: 1px solid rgba(139,92,246,0.3); color: #c4b5fd;"
+                   [class.opacity-50]="enviando()">
+              {{ enviando() ? 'Enviando…' : '⬆️ Enviar arquivo' }}
+              <input type="file" accept="video/*" class="hidden"
+                     [disabled]="enviando()" (change)="onArquivoSelecionado($any($event.target))" />
+            </label>
+            @if (enviando() && uploadPct() !== null) {
+              <div class="flex-1 h-2 rounded-full overflow-hidden" style="background: rgba(148,163,184,0.15);">
+                <div class="h-full transition-all" style="background: linear-gradient(90deg, #8b5cf6, #ec4899);"
+                     [style.width.%]="uploadPct()"></div>
+              </div>
+              <span class="text-[11px] font-mono text-gray-400">{{ uploadPct() }}%</span>
+            }
+          </div>
+          @if (detectando()) {
+            <div class="text-[11px] text-gray-500">⏱️ Lendo a duração do arquivo…</div>
+          }
+          @if (duracaoFalhou()) {
+            <div class="text-[11px]" style="color: #fcd34d;">
+              Não consegui ler a duração — digite em "Duração" (ex.: 00:30).
+            </div>
+          }
+
+          <div class="flex items-center gap-3">
+            <span class="text-[11px] text-gray-500 shrink-0">ou cole a URL do YouTube:</span>
+            <input type="text"
+                   [ngModel]="urlVideo()" (ngModelChange)="onUrlVideoChange($event)"
+                   name="urlVideo"
+                   placeholder="https://www.youtube.com/watch?v=..."
+                   class="flex-1 rounded-lg px-3 py-2 text-xs text-white placeholder-gray-600 outline-none focus:ring-1"
+                   style="background: rgba(2,6,23,0.6); border: 1px solid rgba(148,163,184,0.15);"
+                   [style.borderColor]="youtubeBuscando() ? 'rgba(250,204,21,0.4)' : ''" />
+            @if (youtubeBuscando()) {
+              <span class="text-[11px] text-yellow-400">Buscando…</span>
+            }
+          </div>
+        }
+      </div>
+
+      <!-- Nome / Duração -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <label class="block space-y-1.5">
+          <span class="text-[11px] uppercase tracking-widest font-semibold text-gray-500">Nome</span>
+          <input type="text" [ngModel]="nome()" (ngModelChange)="nome.set($event)" name="nome"
+                 placeholder="Nome da propaganda"
+                 class="w-full rounded-lg px-3 py-2 text-sm text-white placeholder-gray-600 outline-none focus:ring-1"
+                 style="background: rgba(2,6,23,0.6); border: 1px solid rgba(148,163,184,0.15);" />
+        </label>
+        <label class="block space-y-1.5">
+          <span class="text-[11px] uppercase tracking-widest font-semibold text-gray-500">Duração (mm:ss)</span>
+          <input type="text" [ngModel]="duracao()" (ngModelChange)="duracao.set($event)" name="duracao"
+                 placeholder="00:30"
+                 class="w-full rounded-lg px-3 py-2 text-sm font-mono text-white placeholder-gray-600 outline-none focus:ring-1"
+                 style="background: rgba(2,6,23,0.6); border: 1px solid rgba(148,163,184,0.15);" />
+        </label>
+      </div>
+
+      <!-- Posição / Página / Ordem -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="space-y-1.5">
+          <span class="text-[11px] uppercase tracking-widest font-semibold text-gray-500">Posição</span>
+          <div class="flex gap-2">
+            <button type="button" (click)="posicao.set('BA')"
+                    class="flex-1 px-3 py-2 rounded-lg text-xs font-semibold transition-all"
+                    [style.background]="posicao() === 'BA' ? 'rgba(245,158,11,0.15)' : 'rgba(2,6,23,0.6)'"
+                    [style.border]="'1px solid ' + (posicao() === 'BA' ? 'rgba(245,158,11,0.4)' : 'rgba(148,163,184,0.15)')"
+                    [style.color]="posicao() === 'BA' ? '#fcd34d' : '#94a3b8'">
+              📤 Base (BA)
+            </button>
+            <button type="button" (click)="posicao.set('TO')"
+                    class="flex-1 px-3 py-2 rounded-lg text-xs font-semibold transition-all"
+                    [style.background]="posicao() === 'TO' ? 'rgba(59,130,246,0.15)' : 'rgba(2,6,23,0.6)'"
+                    [style.border]="'1px solid ' + (posicao() === 'TO' ? 'rgba(59,130,246,0.4)' : 'rgba(148,163,184,0.15)')"
+                    [style.color]="posicao() === 'TO' ? '#93c5fd' : '#94a3b8'">
+              🔝 Topo (TO)
+            </button>
+          </div>
+        </div>
+        <label class="block space-y-1.5">
+          <span class="text-[11px] uppercase tracking-widest font-semibold text-gray-500">Página da grade</span>
+          <input type="number" min="0" [ngModel]="pagina()" (ngModelChange)="pagina.set(+$event || 0)" name="pagina"
+                 class="w-full rounded-lg px-3 py-2 text-sm font-mono text-white outline-none focus:ring-1"
+                 style="background: rgba(2,6,23,0.6); border: 1px solid rgba(148,163,184,0.15);" />
+        </label>
+        <label class="block space-y-1.5">
+          <span class="text-[11px] uppercase tracking-widest font-semibold text-gray-500">Ordem (opcional)</span>
+          <input type="number" min="1" [ngModel]="ordem()" (ngModelChange)="ordem.set($event ? +$event : null)" name="ordem"
+                 placeholder="fim da fila"
+                 class="w-full rounded-lg px-3 py-2 text-sm font-mono text-white placeholder-gray-600 outline-none focus:ring-1"
+                 style="background: rgba(2,6,23,0.6); border: 1px solid rgba(148,163,184,0.15);" />
+        </label>
+      </div>
+
+      <!-- Bloco base + dias -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <label class="block space-y-1.5">
+          <span class="text-[11px] uppercase tracking-widest font-semibold text-gray-500">Bloco base (horário)</span>
+          <select [ngModel]="blocoBaseId()" (ngModelChange)="blocoBaseId.set(+$event)" name="blocoBase"
+                  class="w-full rounded-lg px-3 py-2 text-xs text-white outline-none focus:ring-1"
+                  style="background: rgba(2,6,23,0.6); border: 1px solid rgba(148,163,184,0.15);">
+            @for (b of blocos(); track b.aId) {
+              <option [ngValue]="b.aId" style="background: #0f172a;">{{ rotuloBloco(b) }}</option>
+            }
+          </select>
+          <span class="block text-[10px] text-gray-600">
+            O lote replica este horário nos dias marcados (mesma grade/página).
+          </span>
+        </label>
+        <div class="space-y-1.5">
+          <span class="text-[11px] uppercase tracking-widest font-semibold text-gray-500">Dias ({{ dias().length }}/7)</span>
+          <div class="flex flex-wrap gap-1.5">
+            @for (d of diaOpcoes; track d.code) {
+              <button type="button" (click)="alternarDia(d.code)"
+                      class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all"
+                      [style.background]="dias().includes(d.code) ? 'rgba(139,92,246,0.15)' : 'rgba(2,6,23,0.6)'"
+                      [style.border]="'1px solid ' + (dias().includes(d.code) ? 'rgba(139,92,246,0.4)' : 'rgba(148,163,184,0.15)')"
+                      [style.color]="dias().includes(d.code) ? '#c4b5fd' : '#64748b'">
+                {{ d.nome }}
+              </button>
+            }
+          </div>
+        </div>
+      </div>
+
+      <!-- Botões -->
+      <div class="flex items-center gap-3 pt-1">
+        <button type="button" (click)="salvarLote()" [disabled]="!podeSalvar()"
+                class="px-5 py-2.5 rounded-xl text-xs font-bold transition-all disabled:opacity-40"
+                style="background: linear-gradient(135deg, #8b5cf6, #ec4899); color: white;">
+          @if (saving()) { Criando… } @else { 📢 Adicionar em lote }
+        </button>
+        <span class="text-[11px] text-gray-600">
+          {{ dias().length }} dia(s) · bloco {{ blocoBase() ? (blocoBase()!.aHorario ?? '').substring(0, 5) : '—' }}
+        </span>
+      </div>
+    </div>
+
+    <!-- Lista de ativas -->
+    <div class="rounded-2xl p-5 space-y-4"
+         style="background: rgba(15,23,42,0.7); border: 1px solid rgba(148,163,184,0.1);">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-bold text-white">Propagandas ativas ({{ lista().length }})</h2>
+        <button type="button" (click)="recarregarLista()"
+                class="text-[11px] text-gray-400 hover:text-white transition-colors px-3 py-1.5 rounded-lg hover:bg-white/5">
+          ↻ Atualizar
+        </button>
+      </div>
+
+      @if (listaCarregando()) {
+        <div class="text-xs text-gray-500">Carregando…</div>
+      } @else if (lista().length === 0) {
+        <div class="text-xs text-gray-600">Nenhuma propaganda ativa.</div>
+      } @else {
+        <div class="space-y-1.5">
+          @for (p of lista(); track p.aId) {
+            <div class="flex items-center gap-3 rounded-lg px-3 py-2"
+                 style="background: rgba(2,6,23,0.5); border: 1px solid rgba(148,163,184,0.08);">
+              <span class="text-xs font-mono text-gray-600 w-10 shrink-0">#{{ p.aId }}</span>
+              <span class="text-xs font-semibold text-white flex-1 min-w-0 truncate">{{ p.aNome }}</span>
+              <span class="text-[10px] font-mono px-1.5 py-0.5 rounded shrink-0"
+                    [style.background]="p.aPosicao === 'Base' ? 'rgba(245,158,11,0.12)' : 'rgba(59,130,246,0.12)'"
+                    [style.color]="p.aPosicao === 'Base' ? '#fcd34d' : '#93c5fd'">
+                {{ p.aPosicao === 'Base' ? 'BA' : 'TO' }}
+              </span>
+              <span class="text-[10px] font-mono text-gray-500 shrink-0">{{ formatarDuracao(p.aDuracaoSeg) }}</span>
+              <span class="text-[10px] text-gray-600 shrink-0">pág {{ p.aPagina ?? 0 }}</span>
+              @if (p.aArquivoNome || p.aUrlVideo) {
+                <span class="text-[10px] shrink-0">{{ p.aUrlVideo ? '🔗' : '🎬' }}</span>
+              }
+              <button type="button" (click)="remover(p)"
+                      class="text-[11px] text-gray-500 hover:text-red-400 transition-colors px-2 py-1 rounded-lg hover:bg-white/5 shrink-0">
+                ✕
+              </button>
+            </div>
+          }
+        </div>
+      }
+    </div>
+
+  </div>
+</div>

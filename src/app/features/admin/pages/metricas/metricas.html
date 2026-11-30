@@ -1,0 +1,181 @@
+<div class="min-h-[calc(100vh-58px-200px)] bg-gray-50 py-8 px-6">
+  <div class="max-w-6xl mx-auto">
+    <div class="flex items-center gap-2 text-sm text-gray-500 mb-6">
+      <a routerLink="/" class="hover:text-blue-600">Home</a>
+      <span>/</span>
+      <a routerLink="/admin" class="hover:text-blue-600">Admin</a>
+      <span>/</span>
+      <span class="text-gray-900 font-medium">Métricas</span>
+    </div>
+
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+      <div>
+        <h1 class="text-2xl font-bold text-gray-900">Métricas</h1>
+        <p class="text-sm text-gray-500 mt-1">
+          Audiência em tempo real do ao-vivo e desempenho das propagandas.
+          @if (atualizadoEm()) {
+            <span class="text-gray-400">· atualizado às {{ atualizadoEm() }}</span>
+          }
+        </p>
+      </div>
+      <button type="button" (click)="carregar()"
+        class="bg-white border border-gray-300 text-gray-700 font-medium px-4 py-2.5 rounded-lg hover:bg-gray-100 transition-colors text-sm cursor-pointer">
+        Atualizar
+      </button>
+    </div>
+
+    @if (erro()) {
+      <div class="bg-red-50 border border-red-200 text-red-700 text-sm px-4 py-3 rounded-lg mb-6">
+        {{ erro() }}
+      </div>
+    }
+
+    <!-- Audiência agora -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+      <div class="bg-white border border-gray-200 rounded-2xl shadow-sm p-6">
+        <p class="text-xs font-semibold text-gray-400 uppercase tracking-wider">No ar agora</p>
+        <p class="text-4xl font-bold text-gray-900 mt-2">{{ audiencia()?.aEspectadoresAgora ?? 0 }}</p>
+        <p class="text-sm text-gray-500 mt-1">espectadores assistindo</p>
+      </div>
+
+      @for (estado of estados(); track estado.estado) {
+        <div class="bg-white border border-gray-200 rounded-2xl shadow-sm p-6">
+          <p class="text-xs font-semibold text-gray-400 uppercase tracking-wider">{{ estado.rotulo }}</p>
+          <p class="text-4xl font-bold text-gray-900 mt-2">{{ estado.total }}</p>
+          <p class="text-sm text-gray-500 mt-1">espectadores</p>
+        </div>
+      }
+    </div>
+
+    <!-- O que está no ar -->
+    <div class="bg-white border border-gray-200 rounded-2xl shadow-sm p-6 mb-6">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-lg font-semibold text-gray-900">O que estão assistindo</h2>
+        <span class="text-xs text-gray-400">últimos 90 s</span>
+      </div>
+      @if ((audiencia()?.aPorBloco ?? []).length === 0) {
+        <p class="text-sm text-gray-500">Ninguém no ar neste momento.</p>
+      } @else {
+        <div class="flex flex-wrap gap-2">
+          @for (bloco of audiencia()?.aPorBloco; track bloco.aBlocoId) {
+            <span class="inline-flex items-center gap-2 bg-blue-50 border border-blue-100 text-blue-800 text-sm px-3 py-1.5 rounded-full">
+              <span class="font-semibold">{{ bloco.aProgramaNome || 'Bloco ' + bloco.aBlocoId }}</span>
+              <span class="bg-blue-600 text-white text-xs font-bold px-2 py-0.5 rounded-full">{{ bloco.aEspectadores }}</span>
+            </span>
+          }
+        </div>
+      }
+    </div>
+
+    <!-- Série de audiência -->
+    <div class="bg-white border border-gray-200 rounded-2xl shadow-sm p-6 mb-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
+        <div>
+          <h2 class="text-lg font-semibold text-gray-900">Audiência</h2>
+          <p class="text-sm text-gray-500">Espectadores distintos por minuto (pico do agrupamento)</p>
+        </div>
+        <div class="flex gap-1 bg-gray-100 p-1 rounded-lg">
+          @for (janela of janelas; track janela.valor) {
+            <button type="button" (click)="trocarJanela(janela.valor)"
+              class="px-3 py-1.5 text-sm rounded-md transition-colors cursor-pointer"
+              [class.bg-white]="minutos() === janela.valor"
+              [class.shadow-sm]="minutos() === janela.valor"
+              [class.font-medium]="minutos() === janela.valor"
+              [class.text-gray-900]="minutos() === janela.valor"
+              [class.text-gray-500]="minutos() !== janela.valor">
+              {{ janela.rotulo }}
+            </button>
+          }
+        </div>
+      </div>
+
+      @if (barras().length === 0) {
+        <p class="text-sm text-gray-500 py-8 text-center">
+          {{ carregando() ? 'Carregando…' : 'Sem audiência na janela escolhida.' }}
+        </p>
+      } @else {
+        <div class="flex items-end gap-px h-44">
+          @for (barra of barras(); track $index) {
+            <div class="flex-1 bg-blue-500 hover:bg-blue-600 rounded-t-sm transition-colors relative group"
+              [style.height.%]="alturaBarra(barra)"
+              [title]="horaBucket(barra.rotulo) + ' — ' + barra.valor + ' espectador(es)'">
+              <span class="hidden group-hover:block absolute -top-6 left-1/2 -translate-x-1/2 text-[10px] font-semibold text-gray-700 bg-white border border-gray-200 rounded px-1 py-0.5 whitespace-nowrap z-10">
+                {{ barra.valor }}
+              </span>
+            </div>
+          }
+        </div>
+        <div class="flex justify-between text-xs text-gray-400 mt-2">
+          <span>{{ horaBucket(barras()[0].rotulo) }} · {{ diaBucket(barras()[0].rotulo) }}</span>
+          <span>{{ pico() }} no pico</span>
+          <span>{{ horaBucket(barras()[barras().length - 1].rotulo) }}</span>
+        </div>
+      }
+    </div>
+
+    <!-- Relatório de propaganda -->
+    <div class="bg-white border border-gray-200 rounded-2xl shadow-sm p-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
+        <div>
+          <h2 class="text-lg font-semibold text-gray-900">Propagandas</h2>
+          <p class="text-sm text-gray-500">
+            {{ totalRelatorio() }} impressões no período · conclusão = rodou até o fim
+          </p>
+        </div>
+        <div class="flex gap-1 bg-gray-100 p-1 rounded-lg">
+          @for (periodo of periodos; track periodo.valor) {
+            <button type="button" (click)="trocarPeriodo(periodo.valor)"
+              class="px-3 py-1.5 text-sm rounded-md transition-colors cursor-pointer"
+              [class.bg-white]="dias() === periodo.valor"
+              [class.shadow-sm]="dias() === periodo.valor"
+              [class.font-medium]="dias() === periodo.valor"
+              [class.text-gray-900]="dias() === periodo.valor"
+              [class.text-gray-500]="dias() !== periodo.valor">
+              {{ periodo.rotulo }}
+            </button>
+          }
+        </div>
+      </div>
+
+      @if (relatorio().length === 0) {
+        <p class="text-sm text-gray-500 py-8 text-center">Nenhuma exibição registrada no período.</p>
+      } @else {
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm">
+            <thead>
+              <tr class="text-left text-xs font-semibold text-gray-400 uppercase tracking-wider border-b border-gray-200">
+                <th class="py-3 pr-4">Propaganda</th>
+                <th class="py-3 px-4 text-right">Impressões</th>
+                <th class="py-3 px-4 text-right">25%</th>
+                <th class="py-3 px-4 text-right">50%</th>
+                <th class="py-3 px-4 text-right">75%</th>
+                <th class="py-3 px-4 text-right">Conclusões</th>
+                <th class="py-3 pl-4 w-48">Taxa</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of relatorio(); track row.aPropagandaId) {
+                <tr class="border-b border-gray-100 hover:bg-gray-50">
+                  <td class="py-3 pr-4 font-medium text-gray-900">{{ row.aNome }}</td>
+                  <td class="py-3 px-4 text-right text-gray-700">{{ row.aImpressoes }}</td>
+                  <td class="py-3 px-4 text-right text-gray-500">{{ row.aQ25 }}</td>
+                  <td class="py-3 px-4 text-right text-gray-500">{{ row.aQ50 }}</td>
+                  <td class="py-3 px-4 text-right text-gray-500">{{ row.aQ75 }}</td>
+                  <td class="py-3 px-4 text-right text-gray-700">{{ row.aConclusoes }}</td>
+                  <td class="py-3 pl-4">
+                    <div class="flex items-center gap-2">
+                      <div class="flex-1 h-2 bg-gray-100 rounded-full overflow-hidden">
+                        <div class="h-full rounded-full" [class]="classeTaxa(row)" [style.width.%]="taxaPercentual(row)"></div>
+                      </div>
+                      <span class="text-xs font-semibold text-gray-600 w-9 text-right">{{ taxaPercentual(row) }}%</span>
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </div>
+  </div>
+</div>

@@ -17,4 +17,14 @@ export default [
     canActivate: [adminGuard],
     loadComponent: () => import('./pages/anuncio-list/anuncio-list').then(m => m.AnuncioList),
   },
+  {
+    path: 'usuarios',
+    canActivate: [adminGuard],
+    loadComponent: () => import('./pages/usuario-list/usuario-list').then(m => m.UsuarioList),
+  },
+  {
+    path: 'metricas',
+    canActivate: [adminGuard],
+    loadComponent: () => import('./pages/metricas/metricas').then(m => m.Metricas),
+  },
 ] as Routes;

@@ -1,6 +1,7 @@
-import { Component, signal, inject, OnInit, ViewChild, ElementRef } from '@angular/core';
+import { Component, signal, computed, inject, OnInit, ViewChild, ElementRef, effect, untracked } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { PlayerService, EpisodioOutput, CorteTempoOutput, ArquivoOutput } from '../../services/player.service';
+import { PlayerQualityService } from '../../../tv/services/player-quality.service';
 
 @Component({
   selector: 'app-player',
@@ -11,6 +12,7 @@ import { PlayerService, EpisodioOutput, CorteTempoOutput, ArquivoOutput } from '
 export class Player implements OnInit {
 
   readonly playerService = inject(PlayerService);
+  private readonly qualidade = inject(PlayerQualityService);
   private readonly route = inject(ActivatedRoute);
 
   @ViewChild('videoPlayer') videoRef!: ElementRef<HTMLVideoElement>;
@@ -24,6 +26,37 @@ export class Player implements OnInit {
   readonly videoUrl = signal<string | null>(null);
   readonly fileName = signal('');
   readonly pendingSeek = signal<number | null>(null);
+
+  private arquivoAtualId: number | null = null;
+
+  /** A qualidade é global: se o admin mudar, remonta o stream mantendo a posição. */
+  private readonly _qualidadeObserver = effect(() => {
+    const versao = this.qualidade.versao();
+    const arquivoId = this.arquivoAtualId;
+    if (versao === 0 || arquivoId == null) return;
+
+    const atual = this.videoRef?.nativeElement;
+    const posicao = atual && isFinite(atual.currentTime) ? Math.floor(atual.currentTime) : 0;
+    untracked(() => {
+      if (posicao > 0) this.pendingSeek.set(posicao);
+      this.videoUrl.set(this.playerService.streamUrl(arquivoId, posicao));
+    });
+  });
+
+  /** WebVTT em pt do arquivo selecionado — segue o stream atual (null = sem legenda). */
+  readonly legendaUrl = computed(() => {
+    const m = this.videoUrl()?.match(/\/arquivo\/(\d+)\/stream/);
+    return m ? this.playerService.legendaUrl(Number(m[1])) : null;
+  });
+
+  /** Ativa a faixa ao carregar: o atributo `default` não basta quando o
+   *  <track> entra depois do início da reprodução. */
+  onLegendaCarregada(ev: Event): void {
+    const track = (ev.target as HTMLTrackElement | null)?.track;
+    if (track) {
+      track.mode = 'showing';
+    }
+  }
 
   readonly episodios = signal<EpisodioOutput[]>([]);
   readonly episodiosPage = signal(0);
@@ -59,6 +92,7 @@ export class Player implements OnInit {
   private initialSeek: number | null = null;
 
   ngOnInit(): void {
+    this.qualidade.iniciar();
     const episodioId = this.route.snapshot.queryParamMap.get('episodio');
     const seekParam = this.route.snapshot.queryParamMap.get('seek');
     this.initialSeek = seekParam ? parseInt(seekParam, 10) : null;
@@ -162,9 +196,11 @@ export class Player implements OnInit {
     this.videoReady = false;
 
     if (ep.aArquivo) {
+      this.arquivoAtualId = ep.aArquivo.aId;
       this.videoUrl.set(this.playerService.streamUrl(ep.aArquivo.aId));
       this.fileName.set(ep.aArquivo.aNome ?? ep.aTitulo ?? '');
     } else {
+      this.arquivoAtualId = null;
       this.videoUrl.set(null);
     }
 
@@ -183,6 +219,7 @@ export class Player implements OnInit {
   backToEpisodios(): void {
     this.selectedEpisodio.set(null);
     this.cortesTempo.set([]);
+    this.arquivoAtualId = null;
     this.videoUrl.set(null);
     this.pendingSeek.set(null);
     this.pausedAt.set(null);
@@ -257,6 +294,7 @@ export class Player implements OnInit {
         this.uploading.set(false);
         this.uploadSuccess.set(true);
         this.arquivoId.set(res.aId);
+        this.arquivoAtualId = res.aId;
         this.videoUrl.set(this.playerService.streamUrl(res.aId));
       },
       error: (err: { error?: { message?: string } }) => {
@@ -347,6 +385,7 @@ export class Player implements OnInit {
   }
 
   clearAll(): void {
+    this.arquivoAtualId = null;
     this.videoUrl.set(null);
     this.arquivoId.set(null);
     this.selectedFile.set(null);

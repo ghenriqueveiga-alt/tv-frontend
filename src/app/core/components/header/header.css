@@ -1,0 +1,31 @@
+/* Barra do header: na página da grade os bindings [style.--g-*] injetam o
+   tema salvo (o mesmo do botão 🎨); fora dela as variáveis somem e os
+   fallbacks reproduzem o branco/cinza da loja de sempre. */
+:host header {
+  background: var(--g-surface, #ffffff);
+  border-bottom: 1px solid var(--g-border, #e2e8f0);
+  color: var(--g-text, inherit);
+}
+
+/* Filhos (logo, menu, busca, ícones e dropdowns): as classes Tailwind são
+   fixas, então o tema entra por cima delas — fallback = a cor original.
+   Regras sem camada batem as utilities do Tailwind (que ficam em @layer). */
+:host ::ng-deep .bg-white { background-color: var(--g-surface, #ffffff); }
+:host ::ng-deep .bg-gray-50 { background-color: var(--g-surface-2, #f9fafb); }
+:host ::ng-deep .hover\:bg-gray-50:hover { background-color: var(--g-hover, #f9fafb); }
+:host ::ng-deep .hover\:bg-gray-100:hover { background-color: var(--g-hover, #f3f4f6); }
+:host ::ng-deep .border-gray-100,
+:host ::ng-deep .border-gray-200,
+:host ::ng-deep .border-gray-300 { border-color: var(--g-border, #e5e7eb); }
+:host ::ng-deep .divide-gray-100 > * { border-color: var(--g-border, #f3f4f6); }
+:host ::ng-deep .text-gray-800,
+:host ::ng-deep .text-gray-900 { color: var(--g-text, #1f2937); }
+:host ::ng-deep .text-gray-700 { color: var(--g-text-dim, #374151); }
+:host ::ng-deep .text-gray-500 { color: var(--g-text-muted, #6b7280); }
+:host ::ng-deep .text-gray-400 { color: var(--g-text-muted, #9ca3af); }
+:host ::ng-deep .hover\:text-gray-600:hover { color: var(--g-text-dim, #4b5563); }
+:host ::ng-deep .text-blue-600 { color: var(--g-accent, #2563eb); }
+:host ::ng-deep .hover\:text-blue-600:hover { color: var(--g-accent, #2563eb); }
+:host ::ng-deep .hover\:text-blue-800:hover { color: color-mix(in srgb, var(--g-accent, #2563eb) 80%, #000); }
+:host ::ng-deep .bg-blue-600 { background-color: var(--g-accent, #2563eb); }
+:host ::ng-deep .hover\:bg-blue-700:hover { background-color: color-mix(in srgb, var(--g-accent, #2563eb) 80%, #000); }

@@ -29,6 +29,9 @@ yarn-error.log
 !.vscode/mcp.json
 .history/*
 
+# Logs locais de build e do Tor
+*.log
+
 # Miscellaneous
 /.angular/cache
 .sass-cache/

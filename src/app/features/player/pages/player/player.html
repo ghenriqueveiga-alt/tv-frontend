@@ -182,6 +182,10 @@
           preload="auto"
           controls
           class="w-full h-full max-h-[calc(100vh-80px)]">
+          @if (legendaUrl()) {
+            <track [src]="legendaUrl()" kind="subtitles" srclang="pt" label="Português" default
+                   (load)="onLegendaCarregada($event)">
+          }
           Seu navegador não suporta a reprodução de vídeo.
         </video>
       </div>

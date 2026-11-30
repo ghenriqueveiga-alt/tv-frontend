@@ -16,6 +16,8 @@ export interface PropagandaOutput {
   aDuracaoSeg: number;
   aArquivoId: number | null;
   aArquivoNome: string | null;
+  /** URL de vídeo externo (YouTube) exibido no lugar do slate. */
+  aUrlVideo: string | null;
   aOrdem: number;
   /** Página da grade (aba de episódios) dona da propaganda. */
   aPagina: number | null;
@@ -31,9 +33,45 @@ export interface CreatePropagandaPayload {
   aNome: string;
   aDuracaoSeg: number;
   aArquivoId?: number | null;
+  /** URL de vídeo externo (YouTube) exibido no lugar do slate. */
+  aUrlVideo?: string | null;
   aOrdem?: number | null;
   /** Página da grade em que a propaganda vale. */
   aPagina: number;
+}
+
+/** Payload de criação em lote: a MESMA propaganda em vários dias.
+ *  Dias via `aBlocoId` + `aDias` (SE, TE, QA, QI, SX, SA, DO ou o nome por
+ *  extenso), resolvidos pelo horário/página do bloco base; ou `aBlocoIds`
+ *  explícitos, sem resolução. */
+export interface CreatePropagandaLotePayload {
+  aBlocoId?: number | null;
+  aDias?: string[] | null;
+  aBlocoIds?: number[] | null;
+  aPosicaoCode: PropagandaPosicaoCode;
+  aNome: string;
+  aDuracaoSeg: number;
+  aArquivoId?: number | null;
+  aUrlVideo?: string | null;
+  aOrdem?: number | null;
+  aPagina?: number | null;
+}
+
+/** Uma propaganda criada no lote (uma por bloco/dia). */
+export interface CreatePropagandaLoteItem {
+  aId: number;
+  aUuid: string;
+  aBlocoId: number | null;
+  aDiaSemana: string | null;
+  aPosicao: string | null;
+  aOrdem: number | null;
+  aPagina: number | null;
+}
+
+export interface CreatePropagandaLoteResult {
+  aCriadas: CreatePropagandaLoteItem[];
+  /** Dias fora do lote por não terem bloco naquele horário/página. */
+  aIgnorados: string[];
 }
 
 export interface PatchPropagandaPayload {
@@ -44,6 +82,8 @@ export interface PatchPropagandaPayload {
   aArquivoId?: number;
   /** Desassocia o vídeo atual. */
   aRemoverArquivo?: boolean;
+  /** URL do vídeo externo: valor grava, string vazia apaga. */
+  aUrlVideo?: string;
   /** Página da grade dona da propaganda (mover para outra página). */
   aPagina?: number;
 }
@@ -80,12 +120,25 @@ export class PropagandaService {
     return this.http.post<{ aId: number; aUuid: string; aMessage: string }>(this.baseUrl, payload);
   }
 
+  /** POST /api/v1/propaganda/lote — cria a mesma propaganda em vários dias
+   *  (um bloco por dia, resolvido pelo horário/página do bloco base). */
+  lote(payload: CreatePropagandaLotePayload): Observable<CreatePropagandaLoteResult> {
+    return this.http.post<CreatePropagandaLoteResult>(`${this.baseUrl}/lote`, payload);
+  }
+
   patch(id: number, payload: PatchPropagandaPayload): Observable<{ aId: number; aUuid: string }> {
     return this.http.patch<{ aId: number; aUuid: string }>(`${this.baseUrl}/id/${id}`, payload);
   }
 
   remove(id: number): Observable<{ aId: number; aUuid: string }> {
     return this.http.delete<{ aId: number; aUuid: string }>(`${this.baseUrl}/id/${id}`);
+  }
+
+  /** Título + duração de um vídeo do YouTube (auto-preenchimento do modal).
+   *  404 quando a URL não é do YouTube ou o vídeo não pode ser lido. */
+  youtubeInfo(url: string): Observable<{ aTitulo: string; aDuracaoSeg: number | null }> {
+    return this.http.get<{ aTitulo: string; aDuracaoSeg: number | null }>(
+      `${this.baseUrl}/youtube-info`, { params: { url } });
   }
 
   /**

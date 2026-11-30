@@ -15,9 +15,9 @@ describe('uriDePagamento', () => {
     expect(uriDePagamento(SOL, 'sol')).toBe(`solana:${SOL}`);
   });
 
-  it('devolve null para EVM, Tron, Lightning e endereço vazio', () => {
+  it('devolve null para EVM, Monero, Lightning e endereço vazio', () => {
     expect(uriDePagamento(BTC, 'ethereum', 1)).toBeNull();
-    expect(uriDePagamento(BTC, 'tron')).toBeNull();
+    expect(uriDePagamento(BTC, 'monero')).toBeNull();
     expect(uriDePagamento(BTC, 'ln')).toBeNull();
     expect(uriDePagamento('', 'btc')).toBeNull();
   });
@@ -35,11 +35,11 @@ describe('pagarComCarteira', () => {
     expect(r.motivo).toContain('configurada');
   });
 
-  it('explica que o Phantom não suporta Tron', async () => {
-    const r = await pagarComCarteira(BTC, 'TRX');
+  it('explica que Monero é manual (QR)', async () => {
+    const r = await pagarComCarteira(BTC, 'XMR');
     expect(r.ok).toBe(false);
-    expect(r.motivo).toContain('Phantom');
-    expect(r.motivo).toContain('Tron');
+    expect(r.motivo).toContain('Monero');
+    expect(r.motivo).toContain('QR');
   });
 
   it('recusa Lightning com aviso de QR', async () => {

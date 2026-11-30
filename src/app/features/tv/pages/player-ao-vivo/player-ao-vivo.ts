@@ -1,9 +1,10 @@
-import { Component, signal, computed, inject, OnInit, OnDestroy, ViewChild, viewChild, ElementRef, effect } from '@angular/core';
+import { Component, signal, computed, inject, OnInit, OnDestroy, ViewChild, viewChild, ElementRef, effect, untracked, input, booleanAttribute, output } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
-import { GoogleAd } from '../../../../core/components/google-ad/google-ad';
 import { TvService, BlocoOutput, ProgramaDetalhe } from '../../services/tv.service';
 import { LinhaVermelhaService } from '../../services/linha-vermelha.service';
 import { PlayerService } from '../../../player/services/player.service';
+import { PlayerQualityService } from '../../services/player-quality.service';
+import { AuthService } from '../../../../core/services/auth.service';
 import { ServerTimeService } from '../../../../core/services/server-time.service';
 import { Subscription, forkJoin } from 'rxjs';
 import { PropagandaService, PropagandaOutput, PropagandaPosicaoCode } from '../../services/propaganda.service';
@@ -11,7 +12,7 @@ import { duracaoPacote, inicioSlot, limparCacheMultiEp, pacoteBloco } from '../.
 import { environment } from '../../../../../environments/environment';
 import { qrDataUrl as gerarQrDataUrl } from '../../../../core/utils/qr';
 import { pagarComCarteira } from '../../../../core/utils/carteira';
-import { pagarComPhantom, temProvedorSolana } from '../../../../core/utils/solana';
+import { TvChatComponent } from '../../components/chat/chat';
 
 interface EpisodioInfo {
   aId: number;
@@ -32,17 +33,18 @@ interface AdWindow {
   itens: PropagandaOutput[];
 }
 
-/** Carteira de doação exibida nos cards laterais e no modal de QR. */
-export interface DonationCoin {
+/** Moeda exibida nos QR codes laterais da TV. */
+interface DonationCoin {
   key: string;
   name: string;
+  symbol: string;
   color: string;
   address: string;
 }
 
 @Component({
   selector: 'app-player-ao-vivo',
-  imports: [],
+  imports: [TvChatComponent],
   templateUrl: './player-ao-vivo.html',
   styleUrl: './player-ao-vivo.css',
 })
@@ -51,11 +53,86 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
   readonly tvService = inject(TvService);
   readonly linhaService = inject(LinhaVermelhaService);
   readonly playerService = inject(PlayerService);
+  readonly playerQuality = inject(PlayerQualityService);
+  readonly auth = inject(AuthService);
   readonly serverTime = inject(ServerTimeService);
   private readonly route = inject(ActivatedRoute);
   private _linhaSub?: Subscription;
   /** Última página usada no cascata de deslocamentos (recalcula se mudar). */
   private _lastPagina = -1;
+
+  // ---- QR codes laterais (3 de cada lado da tela) ----
+  readonly qrDataUrl = gerarQrDataUrl;
+  readonly donationCoins: DonationCoin[] = [
+    { key: 'bitcoin', name: 'Bitcoin', symbol: '₿', color: '#f7931a', address: environment.donations.bitcoin },
+    { key: 'ethereum', name: 'Ethereum', symbol: 'Ξ', color: '#627eea', address: environment.donations.ethereum },
+    { key: 'binance', name: 'BNB Chain', symbol: 'B', color: '#f0b90b', address: environment.donations.binance },
+    { key: 'solana', name: 'Solana', symbol: 'S', color: '#9945ff', address: environment.donations.solana },
+    { key: 'polygon', name: 'Polygon', symbol: 'P', color: '#8247e5', address: environment.donations.polygon },
+    { key: 'monero', name: 'Monero', symbol: 'XMR', color: '#ff6600', address: environment.donations.monero },
+  ];
+  readonly qrEsquerda = this.donationCoins.slice(0, 3);
+  readonly qrDireita = this.donationCoins.slice(3);
+  readonly avisoCarteira = signal<string | null>(null);
+  readonly copiedAddress = signal<string | null>(null);
+  private avisoTimer: any = null;
+  private copyTimer: any = null;
+
+  /**
+   * Altura real da área do navegador. `dvh` resolve no Chromium, mas Some
+   * builds do Firefox/Tor não o reconhecem e caem no aspect-ratio da tela —
+   * daí o valor vindo do próprio `innerHeight`, atualizado a cada resize.
+   */
+  readonly alturaViewport = signal(typeof window === 'undefined' ? 0 : window.innerHeight);
+  private readonly aoRedimensionar = () => this.alturaViewport.set(window.innerHeight);
+
+  enderecoCurto(coin: DonationCoin): string {
+    if (!coin.address) return 'CONFIGURAR';
+    return `${coin.address.slice(0, 6)}…${coin.address.slice(-4)}`;
+  }
+
+  /** Clique no QR: abre a carteira quando possível; senão copia o endereço. */
+  async aoClicarQr(coin: DonationCoin): Promise<void> {
+    if (!coin.address) {
+      this.mostrarAviso(`${coin.name} ainda não foi configurado.`);
+      return;
+    }
+    const resultado = await pagarComCarteira(coin.address, coin.key);
+    this.mostrarAviso(resultado.motivo);
+    if (!resultado.ok) this.copiarEndereco(coin);
+  }
+
+  copiarEndereco(coin: DonationCoin): void {
+    const texto = coin.address;
+    if (!texto) return;
+
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(texto).catch(() => this.copiarFallback(texto));
+    } else {
+      this.copiarFallback(texto);
+    }
+
+    this.copiedAddress.set(coin.key);
+    if (this.copyTimer) clearTimeout(this.copyTimer);
+    this.copyTimer = setTimeout(() => this.copiedAddress.set(null), 2000);
+  }
+
+  private copiarFallback(texto: string): void {
+    const textarea = document.createElement('textarea');
+    textarea.value = texto;
+    textarea.style.position = 'fixed';
+    textarea.style.opacity = '0';
+    document.body.appendChild(textarea);
+    textarea.select();
+    try { document.execCommand('copy'); } catch { /* clipboard indisponível */ }
+    document.body.removeChild(textarea);
+  }
+
+  private mostrarAviso(mensagem: string): void {
+    this.avisoCarteira.set(mensagem);
+    if (this.avisoTimer) clearTimeout(this.avisoTimer);
+    this.avisoTimer = setTimeout(() => this.avisoCarteira.set(null), 5000);
+  }
 
   private nowDate(): Date {
     return this.serverTime.ready() ? this.serverTime.now() : new Date();
@@ -153,12 +230,26 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
 
   readonly isPlaying = signal(true);
   readonly isMuted = signal(false);
+  readonly tileMode = input(false, { transform: booleanAttribute });
+  /** Mosaico: avisa quando o som do tile é ligado, para calar os demais tiles. */
+  readonly somTileLigado = output<boolean>();
   readonly volume = signal(1);
   readonly videoEnded = signal(false);
 
   private tuneInAt = 0;
   private liveBase = 0;
   private suppressSeekGuard = false;
+  private arquivoAtual: number | null = null;
+  /** Segundos cortados no servidor (`inicio`): o <video> conta a partir de 0. */
+  private streamOffset = 0;
+
+  /** Qualidade global mudou: remonta a URL do vídeo sem recarregar a página. */
+  private readonly _qualidadeObserver = effect(() => {
+    const versao = this.playerQuality.versao();
+    const arquivoId = this.arquivoAtual;
+    if (versao === 0 || arquivoId == null) return;
+    untracked(() => this.setStreamUrl(arquivoId));
+  });
 
   readonly loading = signal(true);
   readonly currentTime = signal(this.nowDate());
@@ -183,7 +274,18 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
     () => (this.isFullscreen() && !this.showFsUi()) || (!this.isFullscreen() && this.dismissed()),
   );
 
+  /**
+   * Celular/tablet: não existe "mouse em cima" de verdade. Sem isso o OSD
+   * (faixa com volume e AO VIVO) nascia aberto e nunca saía da tela.
+   */
+  private readonly coarsePointer =
+    typeof window !== 'undefined' &&
+    !!window.matchMedia &&
+    window.matchMedia('(hover: none), (pointer: coarse)').matches;
+
   private fsIdleTimer: any;
+  /** Esconde sozinho o OSD aberto por toque (dedo não dispara mouseleave). */
+  private touchIdleTimer: any;
   private lastMouseX = -1;
   private lastMouseY = -1;
   private readonly docClickHandler = (ev: MouseEvent) => {
@@ -232,99 +334,6 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
   private recoverySeek: number | null = null;
   /** Próximo `loadeddata` é o primeiro do vídeo: aplica o offset do bloco. */
   private initialLoadPending = false;
-
-  // ---- Doação em cripto: cards laterais + modal de QR ----
-  /** Só vira card quem tem endereço preenchido no environment (as vazias ficam
-   *  de fora em vez de aparecerem como "QR CODE" sem endereço). */
-  readonly donationCoins: DonationCoin[] = [
-    { key: 'bitcoin', name: 'Bitcoin', color: '#F7931A', address: environment.donations.bitcoin },
-    { key: 'ethereum', name: 'Ethereum', color: '#627EEA', address: environment.donations.ethereum },
-    { key: 'binance', name: 'BNB Chain', color: '#F0B90B', address: environment.donations.binance },
-    { key: 'solana', name: 'Solana', color: '#9945FF', address: environment.donations.solana },
-    { key: 'tron', name: 'Tron', color: '#EF0027', address: environment.donations.tron },
-    { key: 'polygon', name: 'Polygon', color: '#8247E5', address: environment.donations.polygon },
-  ].filter(coin => !!coin.address);
-  /** Divide ao meio para os cards ficarem dos dois lados da tela. */
-  readonly leftCoins = this.donationCoins.slice(0, Math.ceil(this.donationCoins.length / 2));
-  readonly rightCoins = this.donationCoins.slice(Math.ceil(this.donationCoins.length / 2));
-  /** QR do endereço como data URL (cache global por endereço). */
-  readonly qrDataUrl = gerarQrDataUrl;
-
-  readonly qrModalOpen = signal(false);
-  readonly selectedQr = signal<DonationCoin | null>(null);
-  readonly copiedAddress = signal<string | null>(null);
-  /** Aviso do resultado da carteira (abrindo, cancelado, moeda não suportada). */
-  readonly avisoCarteira = signal<string | null>(null);
-  private avisoTimer: any = null;
-
-  /**
-   * Clique no QR: EVM abre MetaMask/Phantom na tela de pagamento; Bitcoin e
-   * Solana disparam o deep link da carteira no celular; no computador (e no
-   * Tron) cai no modal com o QR para escanear/copiar.
-   */
-  async aoClicarQr(coin: DonationCoin): Promise<void> {
-    const resultado = await pagarComCarteira(coin.address, coin.key);
-
-    this.mostrarAviso(resultado.motivo);
-
-    if (resultado.ok) {
-      return;
-    }
-
-    this.openQrModal(coin);
-  }
-
-  private mostrarAviso(motivo: string): void {
-    this.avisoCarteira.set(motivo);
-    if (this.avisoTimer) clearTimeout(this.avisoTimer);
-    this.avisoTimer = setTimeout(() => this.avisoCarteira.set(null), 6000);
-  }
-
-  /** QR grande do modal: mesmo comportamento dos cards laterais. */
-  async aoClicarQrModal(qr: DonationCoin): Promise<void> {
-    const resultado = await pagarComCarteira(qr.address, qr.key);
-    this.mostrarAviso(resultado.motivo);
-  }
-
-  /** Valores rápidos do modal: só para SOL quando há Phantom injetada. */
-  readonly valoresSol = [0.01, 0.05, 0.1, 0.5];
-  readonly temPhantomSol = temProvedorSolana();
-
-  podePagarComPhantom(coin: DonationCoin | null): boolean {
-    return !!coin && coin.key === 'solana' && !!coin.address && this.temPhantomSol;
-  }
-
-  /** Botão de valor do modal: monta a transferência e abre a confirmação. */
-  async pagarSolanaValor(endereco: string, valor: number): Promise<void> {
-    const resultado = await pagarComPhantom(endereco, valor);
-    this.mostrarAviso(resultado.motivo);
-    if (resultado.ok) this.closeQrModal();
-  }
-
-  openQrModal(coin: DonationCoin): void {
-    this.selectedQr.set(coin);
-    this.qrModalOpen.set(true);
-  }
-
-  closeQrModal(): void {
-    this.qrModalOpen.set(false);
-  }
-
-  async copiarEndereco(address: string): Promise<void> {
-    if (!address) return;
-    try {
-      await navigator.clipboard.writeText(address);
-    } catch {
-      const textarea = document.createElement('textarea');
-      textarea.value = address;
-      document.body.appendChild(textarea);
-      textarea.select();
-      document.execCommand('copy');
-      document.body.removeChild(textarea);
-    }
-    this.copiedAddress.set(address);
-    setTimeout(() => this.copiedAddress.set(null), 2000);
-  }
 
   private _timerInterval: any;
 
@@ -557,6 +566,8 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
+    window.addEventListener('resize', this.aoRedimensionar);
+    this.playerQuality.iniciar();
     const seekParam = this.route.snapshot.queryParamMap.get('seek');
     if (seekParam) {
       this.initialSeekOffset = parseInt(seekParam, 10);
@@ -589,6 +600,9 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
 
     document.addEventListener('fullscreenchange', this.fsChangeHandler);
     document.addEventListener('click', this.docClickHandler);
+    // Celular: a barra de volume/AO VIVO começa escondida (sem mouse ela
+    // ficava presa sobre o vídeo para sempre). Um toque na tela a mostra.
+    if (this.coarsePointer) this.dismissed.set(true);
     this.loadBlocos();
 
     // Pub/sub: a grade avisa quando criar/editar/remover propaganda. O SSE só
@@ -608,10 +622,17 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
     this.sseSub?.unsubscribe();
     document.removeEventListener('fullscreenchange', this.fsChangeHandler);
     document.removeEventListener('click', this.docClickHandler);
+    window.removeEventListener('resize', this.aoRedimensionar);
     if (this.fsIdleTimer) clearTimeout(this.fsIdleTimer);
+    if (this.touchIdleTimer) clearTimeout(this.touchIdleTimer);
+    if (this.avisoTimer) clearTimeout(this.avisoTimer);
+    if (this.copyTimer) clearTimeout(this.copyTimer);
   }
 
-  onFsMouseMove(event: MouseEvent): void {
+  onScreenPointerMove(event: PointerEvent): void {
+    // Dedo não tem hover: o navegador emite pointermove no toque, o que
+    // reabria a barra logo depois de ela se esconder.
+    if (event.pointerType !== 'mouse') return;
     if (this.isFullscreen()) {
       if (event.clientX === this.lastMouseX && event.clientY === this.lastMouseY) return;
       this.lastMouseX = event.clientX;
@@ -623,17 +644,43 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
     this.dismissed.set(false);
   }
 
-  onScreenClick(): void {
+  onScreenClick(event?: Event): void {
+    const alvo = event?.target as HTMLElement | null;
+    // Clique nos próprios controles (volume, mudo, tela cheia) não mexe no OSD.
+    if (alvo?.closest?.('.live-controls, .tile-som, button, input')) return;
+
+    if (this.coarsePointer) {
+      // Toque na tela alterna a barra, que se esconde sozinha em 3s.
+      if (this.isFullscreen()) {
+        const mostrar = !this.showFsUi();
+        this.showFsUi.set(mostrar);
+        if (mostrar) this.scheduleFsHide();
+      } else {
+        const mostrar = this.dismissed();
+        this.dismissed.set(!mostrar);
+        if (mostrar) this.scheduleTouchHide();
+      }
+      return;
+    }
+
     if (!this.isFullscreen()) this.dismissed.set(false);
   }
 
-  onFsMouseLeave(): void {
+  onScreenPointerLeave(event: PointerEvent): void {
+    if (event.pointerType !== 'mouse') return;
     if (this.fsIdleTimer) clearTimeout(this.fsIdleTimer);
     if (this.isFullscreen()) {
       this.showFsUi.set(false);
     } else {
       this.dismissed.set(true);
     }
+  }
+
+  private scheduleTouchHide(): void {
+    if (this.touchIdleTimer) clearTimeout(this.touchIdleTimer);
+    this.touchIdleTimer = setTimeout(() => {
+      if (!this.isFullscreen()) this.dismissed.set(true);
+    }, 3000);
   }
 
   private scheduleFsHide(): void {
@@ -795,7 +842,7 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
       if (this.initialSeekOffset > 0) {
         const video = this.videoRef?.nativeElement;
         if (video) {
-          video.currentTime = this.initialSeekOffset;
+          this.seekVideo(this.initialSeekOffset);
           this.liveBase = this.initialSeekOffset;
           this.tuneInAt = Date.now();
           this.initialSeekOffset = 0;
@@ -892,7 +939,7 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
       if (this.videoEnded()) return;
       const video = this.videoRef?.nativeElement;
       if (video) {
-        video.currentTime = this.seekSeconds();
+        this.seekVideo(this.seekSeconds());
         this.liveBase = this.seekSeconds();
         this.tuneInAt = Date.now();
       }
@@ -903,7 +950,7 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
     if (sameProgram && this.videoUrl() && slotIdx > 0 && !epMudou) {
       const video = this.videoRef?.nativeElement;
       if (video) {
-        video.currentTime = this.seekSeconds();
+        this.seekVideo(this.seekSeconds());
         this.liveBase = this.seekSeconds();
         this.tuneInAt = Date.now();
       }
@@ -1043,6 +1090,8 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
     this.lastProgressAt = 0;
     this.lastBufferedEnd = 0;
     this.videoUrl.set(null);
+    this.arquivoAtual = null;
+    this.streamOffset = 0;
 
     // Caminho rápido: a listagem de episódios já traz o arquivo, então o vídeo
     // começa sem esperar a chamada extra de detalhe do episódio (1 RTT a menos
@@ -1074,17 +1123,41 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
   }
 
   /**
-   * Aponta o <video> para o stream já na posição certa (`#t=`). Sem o fragmento
-   * o navegador baixa do byte 0 e SÓ DEPOIS busca o offset do "agora": em rede
-   * lenta (.onion/celular) isso dobra a cadeia de requisições até o primeiro
-   * frame e a tela fica preta mais tempo.
+   * Aponta o <video> para o stream já na posição certa. No HD original o seek
+   * usa `#t=` (o navegador aproveita os byte ranges); nas variantes o `inicio`
+   * é aplicado pelo ffmpeg no servidor. Sem isso, em rede lenta (.onion/celular)
+   * o navegador baixa do byte 0 e só depois busca o "agora", dobrando a cadeia
+   * de requisições até o primeiro frame.
    */
   private setStreamUrl(arquivoId: number): void {
+    this.arquivoAtual = arquivoId;
     const seek = this.seekSeconds();
-    const fragmento = seek > 0 ? `#t=${Math.floor(seek)}` : '';
+    const config = this.playerQuality.config();
+
+    // Nas variantes transcodificadas o seek é feito pelo ffmpeg (`inicio`) e o
+    // player recebe uma linha do tempo que começa em 0. Guardamos o corte para
+    // converter entre posição absoluta da grade e posição do <video>.
+    const usaSeekServidor = config.aAltura != null && config.aBitrate != null && seek > 0;
+    this.streamOffset = usaSeekServidor ? Math.floor(seek) : 0;
+    if (usaSeekServidor) {
+      this.initialLoadPending = false;
+      this.recoverySeek = null;
+      this.initialSeekOffset = 0;
+      this.liveBase = this.streamOffset;
+      this.tuneInAt = Date.now();
+      this.lastEdgeSyncAt = 0;
+    }
+
     this.videoLoading.set(true);
     this.videoError.set(null);
-    this.videoUrl.set(this.playerService.streamUrl(arquivoId) + fragmento);
+    this.videoUrl.set(this.playerService.streamUrl(arquivoId, seek));
+  }
+
+  /** Converte posição absoluta da grade para o `currentTime` do stream atual. */
+  private seekVideo(absSeconds: number): void {
+    const video = this.videoRef?.nativeElement;
+    if (!video) return;
+    video.currentTime = Math.max(0, Math.floor(absSeconds) - this.streamOffset);
   }
 
   private episodioPagina0(bloco: BlocoOutput, diaIdx: number, pagina?: number): EpisodioInfo | null {
@@ -1211,7 +1284,13 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
     return slots;
   }
 
+  /** Buffer pronto: esconde o overlay de "sintonizando" sobre o vídeo. */
+  onVideoCanPlay(): void {
+    this.videoLoading.set(false);
+  }
+
   onVideoLoaded(): void {
+    this.videoLoading.set(false);
     const video = this.videoRef?.nativeElement;
     if (!video) return;
     if (this._suppressAutoPlay || this.videoEnded()) {
@@ -1235,7 +1314,7 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
       this.liveBase = posicao;
       this.tuneInAt = Date.now();
       this.lastEdgeSyncAt = 0;
-      video.currentTime = posicao;
+      this.seekVideo(posicao);
     }
 
     video.muted = this.isMuted();
@@ -1257,7 +1336,8 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
     const elapsed = this.tuneInAt ? Math.max(0, (Date.now() - this.tuneInAt) / 1000) : 0;
     let edge = this.liveBase + elapsed;
     if (video && isFinite(video.duration) && video.duration > 0) {
-      edge = Math.min(edge, video.duration);
+      // Com `inicio` o duration é o tempo RESTANTE; a borda continua absoluta.
+      edge = Math.min(edge, this.streamOffset + video.duration);
     }
     return Math.max(0, edge);
   }
@@ -1283,16 +1363,17 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
     const video = this.videoRef?.nativeElement;
     if (!video || !this.tuneInAt || this.suppressSeekGuard) return;
     const wall = this.wallEdge();
-    const atraso = wall - video.currentTime;
+    const posicao = this.streamOffset + video.currentTime;
+    const atraso = wall - posicao;
     if (atraso <= 3) return;
-    const alvo = Math.min(wall, this.bufferedEnd(video) - 0.5);
-    if (alvo - video.currentTime <= 2) return;
+    const alvo = Math.min(wall, this.streamOffset + this.bufferedEnd(video) - 0.5);
+    if (alvo - posicao <= 2) return;
     const agora = Date.now();
     if (agora - this.lastEdgeSyncAt < 3000) return;
     this.lastEdgeSyncAt = agora;
     this.suppressSeekGuard = true;
     try {
-      video.currentTime = alvo;
+      this.seekVideo(alvo);
     } catch {}
     setTimeout(() => (this.suppressSeekGuard = false), 400);
   }
@@ -1664,6 +1745,28 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
     if (video) video.muted = muted;
   }
 
+  /** Botão 🔊 do tile do mosaico: alterna o mudo sem acionar a navegação do
+   * tile (o clique na tela abre a sala do player) e avisa o mosaico. */
+  alternarSomTile(ev: Event): void {
+    ev.stopPropagation();
+    ev.preventDefault();
+    this.toggleMute();
+    this.somTileLigado.emit(!this.isMuted());
+  }
+
+  /** Força o estado do mudo de fora — o mosaico usa para garantir que só um
+   * tile fale por vez (ao ligar o som de um tile, os outros calam). */
+  definirMudo(mudo: boolean): void {
+    this.isMuted.set(mudo);
+    const video = this.videoRef?.nativeElement;
+    if (video) {
+      video.muted = mudo;
+      if (!mudo && video.paused && !video.ended) {
+        video.play().catch(() => { /* sem gesto: fica mudo até o próximo toque */ });
+      }
+    }
+  }
+
   onVolumeInput(event: Event): void {
     const value = parseFloat((event.target as HTMLInputElement).value);
     this.volume.set(value);
@@ -1675,6 +1778,12 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
         video.muted = false;
       }
     }
+  }
+
+  /** Seletor dos controles: altera a qualidade de todos os espectadores. */
+  alterarQualidade(event: Event): void {
+    const codigo = (event.target as HTMLSelectElement | null)?.value;
+    if (codigo) this.playerQuality.alterar(codigo);
   }
 
   toggleFullscreen(): void {

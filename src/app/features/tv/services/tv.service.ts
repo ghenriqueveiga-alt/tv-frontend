@@ -10,6 +10,8 @@ export interface ArquivoOutput {
   aTipo: string;
   aTamanho: number;
   aCaminho: string;
+  /** Duração em segundos — só o upload devolve (ffprobe no backend). */
+  aDuracaoSeg?: number | null;
 }
 
 export interface ProgramaOutput {

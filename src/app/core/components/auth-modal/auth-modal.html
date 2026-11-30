@@ -1,0 +1,19 @@
+@if (modal.estado(); as estado) {
+  <div class="auth-fundo" (click)="modal.fechar()">
+    <div class="auth-caixa" role="dialog" aria-modal="true" [attr.aria-label]="estado.titulo"
+         (click)="$event.stopPropagation()">
+      <header class="auth-cabecalho">
+        <strong>{{ estado.titulo }}</strong>
+        <button type="button" class="auth-fechar" aria-label="Fechar" title="Fechar"
+                (click)="modal.fechar()">×</button>
+      </header>
+
+      @if (modal.erro()) {
+        <p class="auth-erro" role="alert">{{ modal.erro() }}</p>
+      }
+
+      <iframe #quadro class="auth-quadro" [src]="estado.url" [title]="estado.titulo"
+              (load)="prepararQuadro()"></iframe>
+    </div>
+  </div>
+}

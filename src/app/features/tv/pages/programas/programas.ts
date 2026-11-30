@@ -1,6 +1,7 @@
 import { Component, signal, inject, OnInit } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { TvService, ProgramaOutput, EpisodioOutput } from '../../services/tv.service';
+import { AuthService } from '../../../../core/services/auth.service';
 import { sufixoEpisodio } from '../../utils/multi-episodio';
 
 interface SeasonGroup {
@@ -19,6 +20,8 @@ export class Programas implements OnInit {
 
   readonly tvService = inject(TvService);
   private readonly route = inject(ActivatedRoute);
+  /** A grade é de admin: o link só aparece para quem pode abrir a rota. */
+  readonly auth = inject(AuthService);
 
   readonly programas = signal<ProgramaOutput[]>([]);
   readonly loadingProgramas = signal(false);

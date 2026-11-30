@@ -1,0 +1,168 @@
+<section class="chat-card" aria-label="Chat ao vivo">
+  <header class="chat-head">
+    <span class="chat-titulo">
+      <span class="chat-dot" [class.chat-dot-on]="chat.conectado()"></span>
+      CHAT AO VIVO
+    </span>
+    <span class="chat-usuario-area">
+      @if (auth.isAuthenticated()) {
+        @if (chat.banido()) {
+          <span class="chat-usuario" [title]="nomeNoChat()">{{ nomeNoChat() }}</span>
+        } @else {
+          <button type="button" class="chat-usuario chat-usuario-editar"
+                  [title]="'Mudar seu nome no chat (máx. ' + apelidoMax + ' caracteres)'"
+                  aria-label="Mudar seu nome no chat" (click)="alternarEdicaoApelido()">
+            {{ nomeNoChat() }} <span aria-hidden="true">✎</span>
+          </button>
+        }
+      } @else {
+        <span class="chat-usuario" title="Visitante">Visitante</span>
+      }
+      @if (auth.isAdmin()) {
+        <button type="button" class="chat-banidos-abrir" title="Banir ou desbanir contas do chat"
+                aria-label="Banir ou desbanir contas do chat" (click)="abrirBanimentos()">Banidos</button>
+        <button type="button" class="chat-limpar" title="Limpar todas as mensagens"
+                aria-label="Limpar todas as mensagens" [disabled]="chat.limpando()"
+                (click)="limpar()">Limpar</button>
+      }
+      @if (auth.isAuthenticated()) {
+        <button type="button" class="chat-sair" title="Sair" aria-label="Sair" (click)="sair()">×</button>
+      }
+    </span>
+  </header>
+
+  @if (editandoApelido()) {
+    <form class="chat-apelido-form" (ngSubmit)="salvarApelido()">
+      <input #apelidoInput type="text" name="apelido" [attr.maxlength]="apelidoMax"
+             autocomplete="off" [(ngModel)]="novoApelido" placeholder="Seu nome no chat" />
+      <button type="submit" [disabled]="!novoApelido().trim() || chat.salvandoApelido()">Salvar</button>
+      @if (chat.apelidoPersonalizado()) {
+        <button type="button" class="chat-apelido-restaurar" title="Usar o nome da conta"
+                [disabled]="chat.salvandoApelido()" (click)="restaurarApelido()">Restaurar</button>
+      }
+      <button type="button" class="chat-apelido-cancelar" title="Cancelar"
+              aria-label="Cancelar" (click)="cancelarEdicaoApelido()">×</button>
+    </form>
+    @if (chat.erroApelido()) {
+      <p class="chat-apelido-erro" role="alert">{{ chat.erroApelido() }}</p>
+    }
+  }
+
+  <div #lista class="chat-lista" role="log" aria-live="polite"
+       [class.chat-lista-saindo]="chat.faseLimpeza() === 'saindo'">
+    @if (chat.faseLimpeza() === 'aviso' || chat.faseLimpeza() === 'saindo-aviso') {
+      <p class="chat-aviso-limpeza"
+         [class.chat-aviso-limpeza-saindo]="chat.faseLimpeza() === 'saindo-aviso'">
+        chat limpo por um moderador
+      </p>
+    } @else {
+      @if (!chat.mensagens().length) {
+        <p class="chat-vazio">
+          @if (auth.isAuthenticated()) {
+            Nenhuma mensagem ainda. Digite algo para começar!
+          } @else {
+            Nenhuma mensagem ainda. Entre na sua conta para participar.
+          }
+        </p>
+      }
+      @for (m of chat.mensagens(); track m.aId) {
+        <div class="chat-msg" [class.chat-msg-apagada]="m.aApagada">
+          <div class="chat-meta">
+            @if (auth.isAdmin() && !m.aAutorAdmin && m.aBanido !== null && m.aBanido !== undefined) {
+              <button type="button" class="chat-banir"
+                      [title]="m.aBanido ? 'Desbanir esta conta do chat' : 'Banir esta conta do chat'"
+                      [attr.aria-label]="m.aBanido ? 'Desbanir esta conta do chat' : 'Banir esta conta do chat'"
+                      [disabled]="chat.banindoMensagemId() === m.aId || !!chat.banindoUuid()"
+                      (click)="alternarBanimentoMensagem(m)">
+                {{ m.aBanido ? 'Desbanir' : 'Banir' }}
+              </button>
+            }
+            <span class="chat-user">{{ m.aApelido }}</span>
+            <span class="chat-meta-dir">
+              <span class="chat-time">{{ hora(m.aCriadoEm) }}</span>
+              @if (auth.isAdmin() && !m.aApagada) {
+                <button type="button" class="chat-apagar" title="Apagar mensagem"
+                        aria-label="Apagar mensagem" [disabled]="chat.apagando()"
+                        (click)="apagar(m)">Apagar</button>
+              }
+            </span>
+          </div>
+          <p class="chat-texto">{{ m.aTexto }}</p>
+        </div>
+      }
+    }
+  </div>
+
+  @if (chat.erro()) {
+    <p class="chat-erro" role="alert">{{ chat.erro() }}</p>
+  }
+
+  @if (auth.isAuthenticated() && chat.banido()) {
+    <p class="chat-banido-aviso" role="alert">Sua conta está banida do chat.</p>
+  } @else if (auth.isAuthenticated()) {
+    <form class="chat-form" (ngSubmit)="enviar()">
+      <input type="text" name="mensagem" maxlength="300" autocomplete="off"
+             [(ngModel)]="rascunho" placeholder="Escreva uma mensagem…" />
+      <button type="submit" [disabled]="!rascunho().trim() || chat.enviando()">Enviar</button>
+    </form>
+  } @else {
+    <div class="chat-auth">
+      <p>Entre com sua conta para enviar mensagens.</p>
+      <div class="chat-auth-acoes">
+        <button type="button" class="chat-auth-btn" (click)="abrirAuth('login')">Entrar</button>
+        <button type="button" class="chat-auth-btn chat-criar-conta" (click)="abrirAuth('register')">Criar conta</button>
+      </div>
+    </div>
+  }
+
+  @if (painelBanimentos() && auth.isAdmin()) {
+    <div class="chat-banidos-overlay" (click)="fecharBanimentos()">
+      <div class="chat-banidos-card" role="dialog" aria-modal="true"
+           aria-label="Banimentos do chat" (click)="$event.stopPropagation()">
+        <header class="chat-banidos-head">
+          <strong>Banimentos do chat</strong>
+          <button type="button" class="chat-banidos-fechar" aria-label="Fechar"
+                  (click)="fecharBanimentos()">×</button>
+        </header>
+
+        <form class="chat-banidos-busca" (ngSubmit)="buscarContas()">
+          <input type="text" name="buscaBanimento" [(ngModel)]="buscaBanimentos"
+                 autocomplete="off" placeholder="Buscar por nome ou login" />
+          <button type="submit">Buscar</button>
+        </form>
+
+        @if (chat.erroBanimentos()) {
+          <p class="chat-banidos-erro" role="alert">{{ chat.erroBanimentos() }}</p>
+        }
+        @if (erroContas()) {
+          <p class="chat-banidos-erro" role="alert">{{ erroContas() }}</p>
+        }
+
+        <div class="chat-banidos-lista">
+          @if (carregandoContas()) {
+            <p class="chat-banidos-vazio">Carregando contas…</p>
+          }
+          @for (conta of contasBanimento(); track conta.uuid) {
+            <div class="chat-banidos-item" [class.chat-banidos-item-banido]="estaBanido(conta.uuid)">
+              <span class="chat-banidos-dados">
+                <strong>{{ conta.nome || conta.login }}</strong>
+                <small>{{ conta.login }}</small>
+              </span>
+              @if (podeBanirConta(conta)) {
+                <button type="button" class="chat-banidos-acao"
+                        [disabled]="chat.banindoUuid() === conta.uuid"
+                        (click)="alternarBanimento(conta)">
+                  {{ estaBanido(conta.uuid) ? 'Desbanir' : 'Banir' }}
+                </button>
+              }
+            </div>
+          } @empty {
+            @if (!carregandoContas()) {
+              <p class="chat-banidos-vazio">Nenhuma conta encontrada.</p>
+            }
+          }
+        </div>
+      </div>
+    </div>
+  }
+</section>

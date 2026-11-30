@@ -52,7 +52,9 @@
                 }
                 <div class="flex-1 min-w-0">
                   <div class="text-[13px] font-medium truncate" style="color:#0f172a;">{{ p.aNome }}</div>
-                  @if (p.aArquivoNome) {
+                  @if (p.aUrlVideo) {
+                    <div class="text-[10px] truncate" style="color:#94a3b8;">▶ {{ p.aUrlVideo }}</div>
+                  } @else if (p.aArquivoNome) {
                     <div class="text-[10px] truncate" style="color:#94a3b8;">{{ p.aArquivoNome }}</div>
                   }
                 </div>
@@ -104,6 +106,20 @@
           }
         </div>
 
+        <!-- URL de vídeo externo (YouTube) -->
+        <div>
+          <label class="block text-[11px] font-semibold mb-1.5 uppercase tracking-wider" style="color:#64748b;">URL do YouTube (opcional)</label>
+          <input type="url"
+                 [ngModel]="propUrlVideo()"
+                 (ngModelChange)="onUrlVideoChange($event)"
+                 placeholder="https://www.youtube.com/watch?v=..."
+                 class="grade-input" />
+          @if (propYoutubeBuscando()) {
+            <p class="text-[11px] mt-1" style="color:#64748b;">Lendo título e duração do vídeo...</p>
+          }
+          <p class="text-[11px] mt-1" style="color:#94a3b8;">Se preenchida, o player abre este vídeo na janela da propaganda em vez do slate de contagem. O nome e a duração são preenchidos automaticamente.</p>
+        </div>
+
         <!-- Nome -->
         <div>
           <label class="block text-[11px] font-semibold mb-1.5 uppercase tracking-wider" style="color:#64748b;">Nome</label>
@@ -124,7 +140,7 @@
                  class="grade-input" />
           @if (propDetectando()) {
             <p class="text-[11px] mt-1" style="color:#64748b;">Lendo a duração do arquivo...</p>
-          } @else if (propDuracaoFalhou()) {
+          } @else if (propDuracaoFalhou() && !propEnviando()) {
             <p class="text-[11px] mt-1" style="color:#b45309;">Não foi possível ler a duração deste arquivo — informe manualmente.</p>
           }
           @if (propDuracaoExcede()) {
@@ -136,6 +152,9 @@
 
         @if (propErro()) {
           <p class="text-[12px]" style="color:#dc2626;">{{ propErro() }}</p>
+          @if (propAuthErro()) {
+            <button class="btn-primary mt-1" (click)="fazerLogin()">Fazer login</button>
+          }
         }
         @if (propRestanteSeg() === 0 && propLista().length > 0 && !propEditando()) {
           <p class="text-[12px]" style="color:#b45309;">Espaço esgotado: remova ou encurte uma propaganda antes de adicionar outra.</p>

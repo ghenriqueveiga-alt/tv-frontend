@@ -1,4 +1,12 @@
-<header class="fixed top-0 left-0 right-0 z-30 flex items-center px-6 py-3 border-b border-gray-200 bg-white">
+<header class="fixed top-0 left-0 right-0 z-30 flex items-center px-6 py-3"
+     [style.--g-surface]="cores()?.surface"
+     [style.--g-border]="cores()?.border"
+     [style.--g-text]="cores()?.text"
+     [style.--g-accent]="cores()?.accent"
+     [style.--g-surface-2]="cores()?.surface2"
+     [style.--g-text-muted]="cores()?.textMuted"
+     [style.--g-text-dim]="cores()?.textDim"
+     [style.--g-hover]="cores()?.hover">
   <div class="flex items-center gap-6 w-[30%]">
     <app-logo />
     <app-menu />

@@ -5,9 +5,12 @@
 
 /* Layout de altura cheia: header + filtros + paginação ocupam o topo e a grade
    recebe o resto (flex). Antes o bloco de cima media 196 px mas o container da
-   grade era 100vh - 160 px: sobravam 36 px de scroll na janela e o header subia. */
+   grade era 100vh - 160 px: sobravam 36 px de scroll na janela e o header subia.
+   Agora a página tem o header do site fixo no topo (58 px, main.padding-top),
+   então a raiz ocupa a viewport menos esses 58 px — sem isso a janela rola e o
+   header grudado da grade passa por baixo do header do site. */
 .grade-root {
-  height: 100vh; display: flex; flex-direction: column; background: var(--g-bg);
+  height: calc(100vh - 58px); display: flex; flex-direction: column; background: var(--g-bg);
 
   /* Base do tema: os seis valores vêm do botão 🎨 via [style.--g-*] no template.
      Aqui ficam os defaults (o tema Claro) para o caso de não haver binding. */
@@ -29,9 +32,10 @@
 .grade-scroll { flex: 1; min-height: 180px; }
 
 /* Header grudado no topo (rede de segurança caso a janela role, ex.: tela curta):
-   o conteúdo passa por baixo dele. z-index 40 = acima da grade (.now-line 10)
-   e abaixo do modal (50). */
-.grade-header { position: sticky; top: 0; z-index: 40; }
+   o conteúdo passa por baixo dele. z-index 20 = acima da grade (.now-line 10,
+   dias sticky 15), ABAIXO do header do site (30 — senão os dropdowns de
+   Categorias/busca/Favoritos ficariam por baixo daqui) e dos modais (50). */
+.grade-header { position: sticky; top: 0; z-index: 20; }
 
 .grid-cell {
   background: var(--g-surface); border: 1px solid var(--g-border); border-radius: 12px;
@@ -98,17 +102,20 @@
 .day-abbr { font-size: 11px; font-weight: 700; letter-spacing: .08em; }
 .day-full { font-size: 10px; color: var(--g-text-muted); margin-top: 2px; }
 .time-label { padding: 8px 4px; display: flex; align-items: center; justify-content: center; color: var(--g-text-dim); font-size: 12px; }
-.accent-inedito { background: #0ea5e9; }
-.accent-reprise { background: #f59e0b; }
-.accent-maratona { background: #8b5cf6; }
-.accent-especial { background: #ef4444; }
-.accent-default { background: #cbd5e1; }
-.badge { display: inline-flex; align-items: center; font-size: 10px; padding: 2px 8px; border-radius: 99px; font-weight: 500; background: #f1f5f9; color: #475569; }
-.badge-inedito { background: #e0f2fe; color: #0284c7; }
-.badge-reprise { background: #fef3c7; color: #b45309; }
-.badge-maratona { background: #ede9fe; color: #6d28d9; }
-.badge-especial { background: #fee2e2; color: #b91c1c; }
-.badge-default { background: #f1f5f9; color: #64748b; }
+/* ── Tags de tipo (Inédito, Reprise, Maratona, Especial): a matiz semântica
+   mantém a distinção, mas entra por color-mix nas cores do tema (--g-*)
+   para seguir o padrão selecionado no painel 🎨 (claro, escuro, etc.). ── */
+.accent-inedito { background: color-mix(in srgb, #0ea5e9 70%, var(--g-accent)); }
+.accent-reprise { background: color-mix(in srgb, #f59e0b 70%, var(--g-accent)); }
+.accent-maratona { background: color-mix(in srgb, #8b5cf6 70%, var(--g-accent)); }
+.accent-especial { background: color-mix(in srgb, #ef4444 70%, var(--g-accent)); }
+.accent-default { background: var(--g-text-muted); }
+.badge { display: inline-flex; align-items: center; font-size: 10px; padding: 2px 8px; border-radius: 99px; font-weight: 500; background: color-mix(in srgb, var(--g-text) 8%, var(--g-surface)); color: var(--g-text-dim); }
+.badge-inedito { background: color-mix(in srgb, #0ea5e9 20%, var(--g-surface)); color: color-mix(in srgb, #0ea5e9 58%, var(--g-text)); }
+.badge-reprise { background: color-mix(in srgb, #f59e0b 22%, var(--g-surface)); color: color-mix(in srgb, #f59e0b 55%, var(--g-text)); }
+.badge-maratona { background: color-mix(in srgb, #8b5cf6 20%, var(--g-surface)); color: color-mix(in srgb, #8b5cf6 58%, var(--g-text)); }
+.badge-especial { background: color-mix(in srgb, #ef4444 20%, var(--g-surface)); color: color-mix(in srgb, #ef4444 55%, var(--g-text)); }
+.badge-default { background: color-mix(in srgb, var(--g-text) 8%, var(--g-surface)); color: var(--g-text-dim); }
 .modal-backdrop { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; background: rgba(15,23,42,.4); }
 .modal-panel, .detail-panel { background: #fff; border-radius: 16px; width: 100%; max-width: 440px; margin: 16px; box-shadow: 0 20px 50px rgba(0,0,0,.15); }
 .detail-panel { max-width: 380px; }
@@ -147,6 +154,8 @@
   padding: 12px; border-radius: 14px;
   background: var(--g-surface); border: 1px solid var(--g-border);
   box-shadow: 0 18px 40px rgba(15,23,42,.18);
+  /* muitos perfis: rola em vez de estourar a viewport */
+  max-height: min(72vh, 520px); overflow-y: auto;
 }
 .tema-titulo { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--g-text-muted); margin-bottom: 8px; }
 .tema-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
