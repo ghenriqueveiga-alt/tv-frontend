@@ -510,7 +510,8 @@ app-tv-chat.chat-mobile { display: none; }
 .epg-bar {
   width: 100%;
   display: grid;
-  grid-template-columns: 1fr;
+  /* "Agora" à esquerda e "A seguir" à direita, com a mesma largura. */
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.875rem;
   margin-top: 1rem;
   margin-bottom: 0;
@@ -535,6 +536,15 @@ app-tv-chat.chat-mobile { display: none; }
 
 .epg-kicker.now {
   color: #f87171;
+}
+
+.epg-kicker.next {
+  color: #fbbf24;
+}
+
+.epg-next {
+  background: linear-gradient(180deg, rgba(38, 30, 16, 0.92), rgba(20, 16, 10, 0.94));
+  border-color: rgba(251, 191, 36, 0.22);
 }
 
 /* ============ INFO ============ */

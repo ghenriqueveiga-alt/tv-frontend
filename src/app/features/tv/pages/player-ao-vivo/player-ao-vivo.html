@@ -214,6 +214,24 @@
             </div>
           </div>
         </div>
+
+        @if (proximoEpisodio; as prox) {
+          <div class="epg-card epg-next">
+            <p class="epg-kicker next">A seguir &middot; {{ prox.bloco.aHorario?.substring(0, 5) }}</p>
+            <div class="flex items-center gap-3 mt-1.5">
+              <div class="min-w-0">
+                <p class="text-sm font-bold text-white truncate">{{ prox.bloco.aPrograma?.aNome }}</p>
+                @if (prox.episodio; as ep) {
+                  <p class="text-xs text-gray-400 truncate">
+                    @if (ep.aTemporada) { T{{ ep.aTemporada.toString().padStart(2, '0') }} }
+                    @if (ep.aNumero) { E{{ ep.aNumero.toString().padStart(2, '0') }} }
+                    @if (ep.aTitulo) { <span class="ml-1">{{ ep.aTitulo }}</span> }
+                  </p>
+                }
+              </div>
+            </div>
+          </div>
+        }
       </div>
 
       <!-- No celular o chat fica imediatamente abaixo do bloco "Agora". -->

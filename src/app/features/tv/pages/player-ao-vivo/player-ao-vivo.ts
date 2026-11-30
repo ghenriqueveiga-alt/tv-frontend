@@ -2047,4 +2047,11 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
 
     return candidates.sort((a, b) => (a.aHorario ?? '').localeCompare(b.aHorario ?? ''))[0] ?? null;
   }
+
+  /** Programa/episódio que entra no ar depois do bloco atual (card "A seguir"). */
+  get proximoEpisodio(): { bloco: BlocoOutput; episodio: EpisodioInfo | null } | null {
+    const bloco = this.nextBloco;
+    if (!bloco) return null;
+    return { bloco, episodio: this.episodioAlvo(bloco, bloco.aDiaSemanaDesc ?? '') };
+  }
 }
