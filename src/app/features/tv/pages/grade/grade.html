@@ -32,6 +32,41 @@
           <span class="w-1.5 h-1.5 rounded-full bg-red-500"></span>
           Agora
         </button>
+        <button (click)="criarLinhaAleatoria()" [disabled]="loading()"
+           title="Cria uma nova linha com hora, dia, página de episódio e cor aleatórios"
+           class="criar-linha-btn flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition-all"
+           style="background: rgba(139,92,246,0.1); border: 1px solid rgba(139,92,246,0.25); color: #c4b5fd;">
+          🎲 Criar linha
+        </button>
+        <div class="linhas-wrap">
+          <button type="button" class="linhas-btn" (click)="alternarPainelLinhas()"
+                  [class.ativo]="linhasPainel()" [attr.aria-expanded]="linhasPainel()"
+                  title="Linhas vermelhas criadas">
+            🧵 Linhas {{ linhaService.linhas().length }}
+          </button>
+          @if (linhasPainel()) {
+            <div class="linhas-painel" (click)="$event.stopPropagation()">
+              <div class="linhas-titulo">Linhas vermelhas</div>
+              <div class="linhas-acoes">
+                <button type="button" class="criar-linha-btn" [disabled]="loading()" (click)="criarLinhaAleatoria()">🎲 Criar aleatória</button>
+                <span>{{ linhaService.linhas().length }}/12</span>
+              </div>
+              @if (linhaService.linhas().length === 0) {
+                <p class="linhas-vazio">Nenhuma linha ainda. Clique em 🎲 para criar a primeira.</p>
+              }
+              @for (linha of linhaService.linhas(); track linha.id) {
+                <div class="linha-item" [class.ativa]="linhaService.ativaId() === linha.id">
+                  <span class="linha-dot" [style.background]="linha.cor"></span>
+                  <span class="linha-nome" [title]="linha.nome">{{ linha.nome }}</span>
+                  <button type="button" class="linha-assistir" (click)="assistirLinha(linha)"
+                          title="Abrir o ao-vivo deste episódio">▶</button>
+                  <button type="button" class="linha-remover" (click)="removerLinha(linha)"
+                          title="Remover linha">&times;</button>
+                </div>
+              }
+            </div>
+          }
+        </div>
       </div>
     </div>
     <!-- Espaçador: mantém os links do fim do header encostados à direita -->
@@ -369,6 +404,21 @@
      [style.left]="'calc(110px + 13.38px + ' + nowDaySlot() + ' * ((100% - 110px - 48px) / 7 + 8px))'"
      [style.width]="'calc((100% - 110px - 48px) / 7 - 18.38px)'"
      [style.top]="nowMinuteFraction() * 100 + '%'"></div>
+
+<!-- Linhas criadas pelo gerador: cada uma aponta para uma página de episódio.
+     A barra colorida fica na posição do slot/dia; o chip abre a rota ao-vivo. -->
+@for (linha of linhaService.linhas(); track linha.id) {
+  @if (linha.slot === horario && linha.diaIdx !== null) {
+    <div class="linha-criada"
+         [style.left]="'calc(110px + 13.38px + ' + linha.diaIdx + ' * ((100% - 110px - 48px) / 7 + 8px))'"
+         [style.width]="'calc((100% - 110px - 48px) / 7 - 18.38px)'"
+         [style.top]="topLinhaCriada + '%'">
+      <span class="linha-barra" [style.background]="linha.cor"></span>
+      <button type="button" class="linha-chip" (click)="assistirLinha(linha)"
+              [title]="'Abrir o ao-vivo: ' + linha.nome">▶ {{ linha.nome }}</button>
+    </div>
+  }
+}
           </div>
 
         }

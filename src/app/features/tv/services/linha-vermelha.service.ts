@@ -1,4 +1,4 @@
-import { Injectable, signal, effect, OnDestroy } from '@angular/core';
+import { Injectable, signal, computed, effect, OnDestroy } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { BehaviorSubject } from 'rxjs';
 import { environment } from '../../../../environments/environment';
@@ -9,11 +9,35 @@ export interface LinhaChangeEvent {
   diaIdx: number | null;
 }
 
+/** Uma "linha vermelha" salva: aponta para um slot/dia/página do jogador. */
+export interface LinhaItem {
+  id: string;
+  nome: string;
+  slot: string | null;
+  pagina: number;
+  diaIdx: number | null;
+  cor: string;
+  desde: number;
+}
+
+/** Paleta do criador aleatório. A primeira é o vermelho tradicional. */
+export const CORES_LINHA = [
+  '#ef4444', '#f97316', '#eab308', '#22c55e',
+  '#06b6d4', '#3b82f6', '#a855f7', '#ec4899',
+];
+
 interface LinhaState {
   slot: string | null;
   pagina: number;
   diaIdx: number | null;
   desde: number;
+  /* Campos novos: o backend guarda o payload inteiro, então clientes antigos
+     continuam lendo só slot/pagina/diaIdx/desde sem quebrar. */
+  linhas?: LinhaItem[];
+  ativaId?: string | null;
+  /** Lápides: sem elas, uma linha removida reaparecia quando outro cliente
+   *  com estado antigo fazia merge e voltava a publicar a lista. */
+  removidas?: string[];
 }
 
 @Injectable({ providedIn: 'root' })
@@ -25,6 +49,12 @@ export class LinhaVermelhaService implements OnDestroy {
   readonly pagina = signal(0);
   readonly diaIdx = signal<number | null>(null);
   readonly desde = signal(0);
+
+  /** Todas as linhas criadas (grade) e qual delas o ao-vivo está seguindo. */
+  readonly linhas = signal<LinhaItem[]>([]);
+  readonly removidas = signal<string[]>([]);
+  readonly ativaId = signal<string | null>(null);
+  readonly linhaAtiva = computed(() => this.linhas().find(l => l.id === this.ativaId()) ?? null);
 
   readonly mudanca$ = new BehaviorSubject<LinhaChangeEvent | null>(null);
 
@@ -59,15 +89,43 @@ export class LinhaVermelhaService implements OnDestroy {
     return `linha-vermelha`;
   }
 
+  private _estado(): LinhaState {
+    return {
+      slot: this.slot(),
+      pagina: this.pagina(),
+      diaIdx: this.diaIdx(),
+      desde: this.desde(),
+      linhas: this.linhas(),
+      ativaId: this.ativaId(),
+      removidas: this.removidas(),
+    };
+  }
+
+  private _normalizarLinhas(value: unknown): LinhaItem[] {
+    if (!Array.isArray(value)) return [];
+    return value.filter((l: any) => l && typeof l === 'object').map((l: any) => ({
+      id: String(l.id ?? this._novoId()),
+      nome: String(l.nome ?? 'Linha'),
+      slot: typeof l.slot === 'string' ? l.slot : null,
+      pagina: Number(l.pagina) || 0,
+      diaIdx: l.diaIdx === null || l.diaIdx === undefined ? null : Number(l.diaIdx),
+      cor: typeof l.cor === 'string' && l.cor ? l.cor : CORES_LINHA[0],
+      desde: Number(l.desde) || Date.now(),
+    })).slice(-12);
+  }
+
+  private _normalizarRemovidas(value: unknown): string[] {
+    if (!Array.isArray(value)) return [];
+    return value.filter((id: any) => typeof id === 'string').map(String).slice(-50);
+  }
+
+  private _novoId(): string {
+    return `linha-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+  }
+
   private _persistirLocal(): void {
     try {
-      const data: LinhaState = {
-        slot: this.slot(),
-        pagina: this.pagina(),
-        diaIdx: this.diaIdx(),
-        desde: this.desde(),
-      };
-      localStorage.setItem(this._chave(), JSON.stringify(data));
+      localStorage.setItem(this._chave(), JSON.stringify(this._estado()));
     } catch { }
   }
 
@@ -80,6 +138,9 @@ export class LinhaVermelhaService implements OnDestroy {
       this.pagina.set(parsed.pagina ?? 0);
       this.diaIdx.set(parsed.diaIdx ?? null);
       this.desde.set(parsed.desde ?? 0);
+      this.removidas.set(this._normalizarRemovidas(parsed.removidas));
+      this.linhas.set(this._normalizarLinhas(parsed.linhas).filter(l => !this.removidas().includes(l.id)));
+      this.ativaId.set(parsed.ativaId ?? null);
     } catch { }
   }
 
@@ -104,6 +165,9 @@ export class LinhaVermelhaService implements OnDestroy {
         this.pagina.set(state.pagina ?? 0);
         this.diaIdx.set(state.diaIdx ?? null);
         this.desde.set(state.desde ?? 0);
+        this.removidas.set(this._normalizarRemovidas(state.removidas));
+        this.linhas.set(this._normalizarLinhas(state.linhas).filter(l => !this.removidas().includes(l.id)));
+        this.ativaId.set(state.ativaId ?? null);
 
         if (localChanged) {
           this.mudanca$.next({
@@ -119,17 +183,136 @@ export class LinhaVermelhaService implements OnDestroy {
 
   private _pushServerState(): void {
     if (!this._http) return;
-    const state: LinhaState = {
-      slot: this.slot(),
-      pagina: this.pagina(),
-      diaIdx: this.diaIdx(),
-      desde: this.desde(),
+    const http = this._http;
+    const local = this._estado();
+
+    const enviar = (estado: LinhaState): void => {
+      this._lastServerState = JSON.stringify(estado);
+      http.post(this.apiUrl, estado).subscribe({ next: () => { }, error: () => { } });
     };
-    this._lastServerState = JSON.stringify(state);
-    this._http.post(this.apiUrl, state).subscribe({ next: () => { }, error: () => { } });
+
+    // Merge com o que já está no servidor: um cliente que abriu a página antes
+    // das linhas serem criadas não pode apagar a lista ao publicar seu estado.
+    http.get<LinhaState>(this.apiUrl).subscribe({
+      next: (remoto) => {
+        const excluidas = new Set([
+          ...this._normalizarRemovidas(remoto.removidas),
+          ...(local.removidas ?? []),
+        ]);
+        const mapa = new Map<string, LinhaItem>();
+        for (const l of this._normalizarLinhas(remoto.linhas)) {
+          if (!excluidas.has(l.id)) mapa.set(l.id, l);
+        }
+        for (const l of local.linhas ?? []) {
+          if (excluidas.has(l.id)) continue;
+          const atual = mapa.get(l.id);
+          if (!atual || l.desde >= atual.desde) mapa.set(l.id, l);
+        }
+        const linhas = Array.from(mapa.values()).slice(-12);
+        const removidas = Array.from(excluidas).slice(-50);
+        this.linhas.set(linhas);
+        this.removidas.set(removidas);
+        enviar({ ...local, linhas, removidas });
+      },
+      error: () => enviar(local),
+    });
   }
 
+  /** Cria (ou atualiza) uma linha sem torná-la ativa. */
+  adicionarLinha(dados: {
+    id?: string;
+    nome?: string;
+    slot: string | null;
+    pagina: number;
+    diaIdx: number | null;
+    cor?: string;
+  }): LinhaItem {
+    const id = dados.id ?? this._novoId();
+    const linha: LinhaItem = {
+      id,
+      nome: dados.nome ?? this._nomePadrao(dados.slot, dados.pagina, dados.diaIdx),
+      slot: dados.slot,
+      pagina: dados.pagina,
+      diaIdx: dados.diaIdx,
+      cor: dados.cor ?? CORES_LINHA[0],
+      desde: Date.now(),
+    };
+    const outras = this.linhas().filter(l => l.id !== id);
+    this.linhas.set([...outras, linha].slice(-12));
+    if (this.removidas().includes(id)) {
+      this.removidas.set(this.removidas().filter(x => x !== id));
+    }
+    this._pushServerState();
+    return linha;
+  }
+
+  private _nomePadrao(slot: string | null, pagina: number, diaIdx: number | null): string {
+    const dias = ['SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB', 'DOM'];
+    const dia = diaIdx !== null && dias[diaIdx] ? dias[diaIdx] : 'HOJE';
+    return `P${pagina + 1} · ${dia} ${slot ?? ''}`.trim();
+  }
+
+  /** Faz uma linha salva virar a linha que o ao-vivo segue. */
+  ativarLinha(id: string): boolean {
+    const linha = this.linhas().find(l => l.id === id);
+    if (!linha) return false;
+    this.ativaId.set(id);
+    this.slot.set(linha.slot);
+    this.pagina.set(linha.pagina);
+    this.diaIdx.set(linha.diaIdx);
+    this.desde.set(Date.now());
+    this.mudanca$.next({ slot: linha.slot, pagina: linha.pagina, diaIdx: linha.diaIdx });
+    this._pushServerState();
+    return true;
+  }
+
+  /**
+   * Usado pela rota /tv/ao-vivo/pagina/:pagina. Se a linha vier de um link
+   * compartilhado e não existir no servidor, ela é criada antes de ativar.
+   */
+  ativarPorRota(pagina: number, slot: string | null, diaIdx: number | null, cor?: string, id?: string): void {
+    const existente = id ? this.linhas().find(l => l.id === id) : null;
+    if (existente) {
+      this.ativarLinha(existente.id);
+      return;
+    }
+    const linha = this.adicionarLinha({
+      id: id ?? undefined,
+      nome: this._nomePadrao(slot, pagina, diaIdx),
+      slot,
+      pagina,
+      diaIdx,
+      cor: cor ?? CORES_LINHA[0],
+    });
+    this.ativarLinha(linha.id);
+  }
+
+  removerLinha(id: string): void {
+    this.linhas.set(this.linhas().filter(l => l.id !== id));
+    if (!this.removidas().includes(id)) {
+      this.removidas.set([...this.removidas(), id].slice(-50));
+    }
+    if (this.ativaId() === id) {
+      this.ativaId.set(null);
+      this.slot.set(null);
+      this.diaIdx.set(null);
+      this.desde.set(0);
+      this.mudanca$.next({ slot: null, pagina: this.pagina(), diaIdx: null });
+    }
+    this._pushServerState();
+  }
+
+  /** Compatibilidade com os controles antigos da grade (00:00 / dia / horário). */
   definir(slot: string, pagina: number, diaIdx: number): void {
+    const linha = this.adicionarLinha({
+      id: 'linha-manual',
+      nome: this._nomePadrao(slot, pagina, diaIdx),
+      slot,
+      pagina,
+      diaIdx,
+      cor: CORES_LINHA[0],
+    });
+    this.ativaId.set(linha.id);
     this.slot.set(slot);
     this.pagina.set(pagina);
     this.diaIdx.set(diaIdx);
@@ -142,6 +325,10 @@ export class LinhaVermelhaService implements OnDestroy {
   acompanharPagina(pagina: number): void {
     if (this.pagina() === pagina) return;
     this.pagina.set(pagina);
+    const ativa = this.linhaAtiva();
+    if (ativa) {
+      this.linhas.set(this.linhas().map(l => l.id === ativa.id ? { ...l, pagina } : l));
+    }
     this._pushServerState();
   }
 
@@ -149,13 +336,21 @@ export class LinhaVermelhaService implements OnDestroy {
     // Limpa a posição manual da linha, mas MANTÉM a página: a página é a da
     // grade e não tem a ver com a linha manual (zerá-la deixava o player na 0).
     const pagina = this.pagina();
+    // A linha "manual" representava só o último clique em horário/dia; "Agora"
+    // a desfaz. As linhas criadas pelo gerador permanecem salvas.
+    if (this.linhas().some(l => l.id === 'linha-manual')) {
+      this.linhas.set(this.linhas().filter(l => l.id !== 'linha-manual'));
+      if (!this.removidas().includes('linha-manual')) {
+        this.removidas.set([...this.removidas(), 'linha-manual']);
+      }
+    }
+    this.ativaId.set(null);
     this.slot.set(null);
     this.pagina.set(pagina);
     this.diaIdx.set(null);
     this.desde.set(0);
     this.mudanca$.next({ slot: null, pagina, diaIdx: null });
-    // Sem remover a chave do localStorage: o effect persiste o estado já limpo,
-    // e apagá-la aqui perdia a página quando nenhum sinal mudava.
+    // As linhas criadas continuam salvas; "Agora" só volta a seguir o relógio.
     this._pushServerState();
   }
 

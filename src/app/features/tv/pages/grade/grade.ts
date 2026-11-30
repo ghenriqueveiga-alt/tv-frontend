@@ -5,7 +5,7 @@ import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { TvService, GradeOutput, BlocoOutput, ProgramaOutput } from '../../services/tv.service';
 import { PropagandaService, PropagandaPosicaoCode } from '../../services/propaganda.service';
 import { PropagandaModal, PropagandaContexto, sobrasCentralizadas } from './propaganda-modal';
-import { LinhaVermelhaService } from '../../services/linha-vermelha.service';
+import { LinhaVermelhaService, LinhaItem, CORES_LINHA } from '../../services/linha-vermelha.service';
 import { ServerTimeService } from '../../../../core/services/server-time.service';
 import { GradeThemeService, TemaGrade } from '../../../../core/services/grade-theme.service';
 import { environment } from '../../../../../environments/environment';
@@ -94,6 +94,9 @@ export class Grade implements OnInit, OnDestroy {
   private readonly sanitizer = inject(DomSanitizer);
   private readonly cdr = inject(ChangeDetectorRef);
   private _linhaSub: any;
+  /** Evita que a reação a mudanca$ troque a página da grade (e reescreva a URL)
+   *  no meio da navegação para o ao-vivo de uma linha recém-selecionada. */
+  private _navegandoParaPlayer = false;
 
   private nowDate(): Date {
     return this.serverTime.ready() ? this.serverTime.now() : new Date();
@@ -449,6 +452,11 @@ export class Grade implements OnInit, OnDestroy {
   readonly temas = this.temaSvc.temas;
   readonly camposTema = this.temaSvc.camposTema;
   readonly temaPainel = signal(false);
+  readonly linhasPainel = signal(false);
+  readonly coresLinha = CORES_LINHA;
+  /** Topo da faixa do episódio dentro da linha do tempo (mesmo valor usado
+   *  por nowMinuteFraction quando a linha está posicionada à mão). */
+  readonly topLinhaCriada = 20.6;
   readonly temaId = this.temaSvc.temaId;
   readonly temaCustom = this.temaSvc.temaCustom;
   readonly tema = this.temaSvc.tema;
@@ -469,13 +477,20 @@ export class Grade implements OnInit, OnDestroy {
     this.temaPainel.update((aberto) => !aberto);
   }
 
-  /** Clicou fora do painel (ou do botão) → fecha. */
+  alternarPainelLinhas(): void {
+    this.linhasPainel.update((aberto) => !aberto);
+  }
+
+  /** Clicou fora dos painéis (ou dos botões) → fecha. */
   @HostListener('document:click', ['$event'])
   fecharPainelTema(ev: MouseEvent): void {
-    if (!this.temaPainel()) return;
     const alvo = ev.target as HTMLElement | null;
-    if (alvo?.closest('.tema-painel, .tema-btn')) return;
-    this.temaPainel.set(false);
+    if (this.temaPainel() && !alvo?.closest('.tema-painel, .tema-btn')) {
+      this.temaPainel.set(false);
+    }
+    if (this.linhasPainel() && !alvo?.closest('.linhas-painel, .linhas-btn, .criar-linha-btn')) {
+      this.linhasPainel.set(false);
+    }
   }
 
   ngOnInit(): void {
@@ -498,7 +513,7 @@ export class Grade implements OnInit, OnDestroy {
       // página da linha para não divergir do "ao vivo". As trocas feitas por
       // esta própria grade não emitem mudanca$, então não há ciclo.
       const pag = this.linhaService.pagina();
-      if (this.totalPages() > 0 && pag >= 0 && pag < this.totalPages() && pag !== this.currentPage()) {
+      if (!this._navegandoParaPlayer && this.totalPages() > 0 && pag >= 0 && pag < this.totalPages() && pag !== this.currentPage()) {
         this.goToPage(pag);
       }
       setTimeout(() => this.cdr.detectChanges());
@@ -2173,6 +2188,45 @@ export class Grade implements OnInit, OnDestroy {
     const now = this.currentTime();
     const slot = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes() < 30 ? '00' : '30'}`;
     this.scrollParaSlot(slot);
+  }
+
+  /** Criador aleatório: escolhe slot, dia, página de episódio e cor, desenha a
+   *  linha na grade e a guarda no servidor para as outras abas/dispositivos. */
+  criarLinhaAleatoria(): void {
+    if (this.loading()) return;
+    const slots = this.horarios.length ? this.horarios : ['00:00'];
+    const slot = slots[Math.floor(Math.random() * slots.length)];
+    const diaIdx = Math.floor(Math.random() * 7);
+    const pagina = this.totalPages() > 0 ? Math.floor(Math.random() * this.totalPages()) : 0;
+    const cor = this.coresLinha[Math.floor(Math.random() * this.coresLinha.length)];
+    const nome = `P${pagina + 1} · ${this.diasAbrev[diaIdx]} ${slot}`;
+    this.linhaService.adicionarLinha({ slot, pagina, diaIdx, cor, nome });
+    this.linhasPainel.set(true);
+    setTimeout(() => {
+      this.scrollParaSlot(slot, diaIdx);
+      this.cdr.detectChanges();
+    }, 60);
+  }
+
+  /** Abre a rota daquele episódio com a linha já ativa — a tela é a mesma do
+   *  ao-vivo de hoje (player, cards Agora/A seguir, chat, controles). */
+  assistirLinha(linha: LinhaItem): void {
+    this.linhasPainel.set(false);
+    this._navegandoParaPlayer = true;
+    this.nowLineOverride.set(linha.slot);
+    this.linhaService.ativarLinha(linha.id);
+    void this.router.navigate(['/tv/ao-vivo/pagina', linha.pagina], {
+      queryParams: {
+        slot: linha.slot ?? undefined,
+        dia: linha.diaIdx ?? undefined,
+        cor: linha.cor,
+        linha: linha.id,
+      },
+    });
+  }
+
+  removerLinha(linha: LinhaItem): void {
+    this.linhaService.removerLinha(linha.id);
   }
 
   /** Rola o contêiner da grade até a linha vermelha: vertical centralizando o

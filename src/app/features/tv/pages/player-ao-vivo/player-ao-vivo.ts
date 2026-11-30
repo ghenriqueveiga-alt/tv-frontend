@@ -614,6 +614,32 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
   ngOnInit(): void {
     window.addEventListener('resize', this.aoRedimensionar);
     this.playerQuality.iniciar();
+
+    // Rota por episódio/linha (/tv/ao-vivo/pagina/:pagina ou /linha/:id):
+    // ativa a linha ANTES de carregar os blocos, para o player já abrir no
+    // slot/dia/página daquele episódio — sem passar pelo horário real primeiro.
+    const linhaId = this.route.snapshot.paramMap.get('id');
+    if (linhaId) {
+      // Num dispositivo novo a lista ainda pode estar chegando do servidor;
+      // tenta de novo após o primeiro polling quando a linha não está local.
+      if (!this.linhaService.ativarLinha(linhaId)) {
+        setTimeout(() => this.linhaService.ativarLinha(linhaId), 2200);
+      }
+    } else {
+      const pagParam = this.route.snapshot.paramMap.get('pagina');
+      if (pagParam !== null) {
+        const q = this.route.snapshot.queryParamMap;
+        const diaRaw = q.get('dia');
+        this.linhaService.ativarPorRota(
+          Math.max(0, parseInt(pagParam, 10) || 0),
+          q.get('slot'),
+          diaRaw !== null && diaRaw !== '' ? Number(diaRaw) : null,
+          q.get('cor') ?? undefined,
+          q.get('linha') ?? undefined,
+        );
+      }
+    }
+
     const seekParam = this.route.snapshot.queryParamMap.get('seek');
     if (seekParam) {
       this.initialSeekOffset = parseInt(seekParam, 10);

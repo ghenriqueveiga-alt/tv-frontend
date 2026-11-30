@@ -131,6 +131,62 @@
 .btn-secondary { background: #fff; border: 1px solid #e2e8f0; }
 .btn-danger { background: #dc2626; color: #fff; border: none; }
 .now-line { position: absolute; left: 0; right: 0; height: 2px; z-index: 10; pointer-events: none; background: var(--g-now); }
+
+/* ── Linhas criadas pelo gerador aleatório ───────────────────────────────
+   Uma barra colorida por linha, desenhada no slot/dia escolhido. O chip
+   abre a rota /tv/ao-vivo/pagina/:pagina com aquela linha já ativa. */
+.linha-criada { position: absolute; height: 3px; z-index: 12; pointer-events: none; }
+.linha-barra {
+  position: absolute; inset: 0; border-radius: 99px;
+  box-shadow: 0 0 0 1px rgba(255,255,255,.55), 0 2px 8px rgba(15,23,42,.28);
+}
+.linha-chip {
+  pointer-events: auto; position: absolute; right: 0; bottom: 5px;
+  max-width: 100%; padding: 2px 7px; border-radius: 99px;
+  border: 1px solid rgba(255,255,255,.7); background: rgba(15,23,42,.86);
+  color: #fff; font-size: 9px; font-weight: 700; line-height: 1.4;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  cursor: pointer; box-shadow: 0 3px 10px rgba(15,23,42,.3);
+}
+.linha-chip:hover { filter: brightness(1.2); }
+
+/* Painel do gerador/lista de linhas no header da grade. */
+.linhas-wrap { position: relative; }
+.linhas-btn {
+  padding: 6px 12px; border-radius: 999px; cursor: pointer; font-size: 12px; font-weight: 600;
+  background: var(--g-surface); border: 1px solid var(--g-border); color: var(--g-text-dim);
+  transition: border-color .15s ease, background .15s ease;
+}
+.linhas-btn:hover, .linhas-btn.ativo { border-color: var(--g-accent); background: var(--g-hover); color: var(--g-text); }
+.linhas-painel {
+  position: absolute; right: 0; top: calc(100% + 8px); z-index: 60; width: 280px;
+  padding: 12px; border-radius: 14px; background: var(--g-surface);
+  border: 1px solid var(--g-border); box-shadow: 0 18px 40px rgba(15,23,42,.18);
+  max-height: min(70vh, 460px); overflow-y: auto;
+}
+.linhas-titulo { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--g-text-muted); margin-bottom: 8px; }
+.linhas-acoes { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.linhas-acoes button {
+  padding: 5px 10px; border-radius: 99px; cursor: pointer; font-size: 11px; font-weight: 600;
+  background: color-mix(in srgb, #8b5cf6 14%, var(--g-surface)); color: #7c3aed;
+  border: 1px solid color-mix(in srgb, #8b5cf6 30%, var(--g-border));
+}
+.linhas-acoes span { font-size: 10px; color: var(--g-text-muted); }
+.linhas-vazio { font-size: 11px; color: var(--g-text-muted); padding: 6px 0; }
+.linha-item {
+  display: flex; align-items: center; gap: 8px; padding: 6px 4px;
+  border-top: 1px solid var(--g-border);
+}
+.linha-item.ativa { background: var(--g-hover); border-radius: 8px; }
+.linha-dot { width: 10px; height: 10px; border-radius: 999px; flex-shrink: 0; box-shadow: 0 0 0 1px rgba(0,0,0,.15); }
+.linha-nome { flex: 1; min-width: 0; font-size: 11px; font-weight: 600; color: var(--g-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.linha-assistir, .linha-remover {
+  width: 22px; height: 22px; flex-shrink: 0; border-radius: 6px; cursor: pointer;
+  display: grid; place-items: center; font-size: 11px; line-height: 1;
+  background: var(--g-surface); border: 1px solid var(--g-border); color: var(--g-text-dim);
+}
+.linha-assistir:hover { background: #16a34a; border-color: #16a34a; color: #fff; }
+.linha-remover:hover { background: #dc2626; border-color: #dc2626; color: #fff; }
 .detail-info-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 12px; }
 .ep-item { padding: 6px 12px; font-size: 13px; cursor: pointer; display: flex; align-items: center; gap: 8px; border-radius: 8px; }
 .ep-item:hover { background: #f8fafc; }
