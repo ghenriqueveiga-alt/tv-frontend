@@ -64,7 +64,10 @@
   z-index: 1;
   width: 100%;
   margin: 0 auto;
-  padding: 1.25rem 0 0;
+  /* Distância entre o fim do chat e o card "Sobre o programa": escala com a
+     altura da janela (1vh), com piso de 6px e teto de 16px — mais enxuto que
+     os 20px/8px fixos de antes, sem quebra brusca entre breakpoints. */
+  padding: clamp(0.375rem, 1vh, 1rem) 0 0;
 }
 
 /* ============ TV SET ============ */
@@ -785,7 +788,6 @@ app-tv-chat.chat-mobile { display: none; }
 @media (max-width: 640px) {
   .tv-room { padding-bottom: 0.5rem; }
   .tv-stage { padding: 0.5rem 0.5rem 0; }
-  .tv-below { padding: 0.5rem 0 0; }
   .tv-set {
     padding: 0.5rem;
     border-radius: 1rem;
