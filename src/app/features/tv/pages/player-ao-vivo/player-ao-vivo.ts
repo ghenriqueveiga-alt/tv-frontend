@@ -1,10 +1,11 @@
 import { Component, signal, computed, inject, OnInit, OnDestroy, ViewChild, viewChild, ElementRef, effect, untracked, input, booleanAttribute, output } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { TvService, BlocoOutput, ProgramaDetalhe } from '../../services/tv.service';
 import { LinhaVermelhaService } from '../../services/linha-vermelha.service';
 import { PlayerService } from '../../../player/services/player.service';
 import { PlayerQualityService } from '../../services/player-quality.service';
 import { AuthService } from '../../../../core/services/auth.service';
+import { AuthModalMode, AuthModalService } from '../../../../core/services/auth-modal.service';
 import { ServerTimeService } from '../../../../core/services/server-time.service';
 import { Subscription, forkJoin } from 'rxjs';
 import { PropagandaService, PropagandaOutput, PropagandaPosicaoCode } from '../../services/propaganda.service';
@@ -55,8 +56,21 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
   readonly playerService = inject(PlayerService);
   readonly playerQuality = inject(PlayerQualityService);
   readonly auth = inject(AuthService);
+  readonly authModal = inject(AuthModalService);
   readonly serverTime = inject(ServerTimeService);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+
+  /** Menu do usuário no header da TV. */
+  readonly menuUsuarioAberto = signal(false);
+  private readonly menuDocClickHandler = (ev: MouseEvent) => {
+    const alvo = ev.target as HTMLElement | null;
+    if (alvo?.closest?.('.tv-user-menu')) return;
+    this.menuUsuarioAberto.set(false);
+  };
+  private readonly menuKeyHandler = (ev: KeyboardEvent) => {
+    if (ev.key === 'Escape') this.menuUsuarioAberto.set(false);
+  };
   private _linhaSub?: Subscription;
   /** Última página usada no cascata de deslocamentos (recalcula se mudar). */
   private _lastPagina = -1;
@@ -634,7 +648,9 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
     document.addEventListener('webkitfullscreenchange', this.fsChangeHandler);
     document.addEventListener('mozfullscreenchange', this.fsChangeHandler);
     document.addEventListener('keydown', this.keyDownHandler);
+    document.addEventListener('keydown', this.menuKeyHandler);
     document.addEventListener('click', this.docClickHandler);
+    document.addEventListener('click', this.menuDocClickHandler);
     // Celular: a barra de volume/AO VIVO começa escondida (sem mouse ela
     // ficava presa sobre o vídeo para sempre). Um toque na tela a mostra.
     if (this.coarsePointer) this.dismissed.set(true);
@@ -659,7 +675,9 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
     document.removeEventListener('webkitfullscreenchange', this.fsChangeHandler);
     document.removeEventListener('mozfullscreenchange', this.fsChangeHandler);
     document.removeEventListener('keydown', this.keyDownHandler);
+    document.removeEventListener('keydown', this.menuKeyHandler);
     document.removeEventListener('click', this.docClickHandler);
+    document.removeEventListener('click', this.menuDocClickHandler);
     window.removeEventListener('resize', this.aoRedimensionar);
     if (this.fsAttemptTimer) clearTimeout(this.fsAttemptTimer);
     if (this.fsIdleTimer) clearTimeout(this.fsIdleTimer);
@@ -1817,6 +1835,25 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
   alterarQualidade(event: Event): void {
     const codigo = (event.target as HTMLSelectElement | null)?.value;
     if (codigo) this.playerQuality.alterar(codigo);
+  }
+
+  toggleMenuUsuario(): void {
+    this.menuUsuarioAberto.update(v => !v);
+  }
+
+  abrirAuthMenu(modo: AuthModalMode): void {
+    this.menuUsuarioAberto.set(false);
+    void this.authModal.abrir(modo);
+  }
+
+  irParaMenu(url: string): void {
+    this.menuUsuarioAberto.set(false);
+    void this.router.navigateByUrl(url);
+  }
+
+  sairMenu(): void {
+    this.menuUsuarioAberto.set(false);
+    this.auth.logout();
   }
 
   toggleFullscreen(): void {

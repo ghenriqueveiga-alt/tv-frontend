@@ -1,4 +1,5 @@
 .tv-room {
+  --tv-topbar-h: 3rem;
   position: relative;
   min-height: 100vh;
   color: #fff;
@@ -31,15 +32,113 @@
 .tv-topbar {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 1rem;
-  padding: 0.75rem 1.5rem;
+  height: var(--tv-topbar-h);
+  padding: 0 1.5rem;
   border-bottom: 1px solid rgba(148, 163, 184, 0.12);
-  background: rgba(3, 5, 10, 0.7);
+  background: rgba(3, 5, 10, 0.82);
   backdrop-filter: blur(8px);
   position: relative;
   z-index: 30;
   flex-shrink: 0;
 }
+
+.tv-topbar-selo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  color: #fca5a5;
+}
+
+/* Ícone redondo do usuário; o vermelho é o mesmo do selo AO VIVO. */
+.tv-user-menu {
+  position: relative;
+}
+
+.tv-user-btn {
+  width: 2rem;
+  height: 2rem;
+  display: grid;
+  place-items: center;
+  border-radius: 9999px;
+  border: 1px solid rgba(248, 113, 113, 0.55);
+  background: rgba(239, 68, 68, 0.12);
+  color: #fff;
+  cursor: pointer;
+  transition: background 0.2s, border-color 0.2s;
+}
+.tv-user-btn:hover,
+.tv-user-btn[aria-expanded="true"] {
+  background: rgba(239, 68, 68, 0.3);
+  border-color: #f87171;
+}
+
+.tv-user-icone {
+  font-size: 0.95rem;
+  line-height: 1;
+}
+
+.tv-user-dropdown {
+  position: absolute;
+  top: calc(100% + 0.6rem);
+  right: 0;
+  width: 14rem;
+  padding: 0.35rem 0;
+  border-radius: 0.85rem;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  background: #111827;
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.65);
+  z-index: 40;
+}
+
+.tv-user-cabecalho {
+  padding: 0.7rem 0.9rem 0.75rem;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+  margin-bottom: 0.25rem;
+}
+.tv-user-nome {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #fff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tv-user-email {
+  font-size: 0.65rem;
+  color: #9ca3af;
+  margin-top: 0.15rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tv-user-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.55rem 0.9rem;
+  background: none;
+  border: 0;
+  color: #e5e7eb;
+  font-size: 0.78rem;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.tv-user-item:hover { background: rgba(255, 255, 255, 0.07); }
+.tv-user-item-icone { width: 1.1rem; text-align: center; }
+.tv-user-sep {
+  height: 1px;
+  background: rgba(148, 163, 184, 0.14);
+  margin: 0.25rem 0;
+}
+.tv-user-sair { color: #fca5a5; }
 
 .tv-stage {
   position: relative;
@@ -57,7 +156,7 @@
 
 /* sem sinal: mantém o mesmo chassi, centralizado na janela */
 .tv-room:has(.tv-static) { min-height: 100vh; overflow: hidden; padding-bottom: 0 }
-.tv-room:has(.tv-static) .tv-stage { min-height: 100vh; justify-content: center }
+.tv-room:has(.tv-static) .tv-stage { min-height: calc(100vh - var(--tv-topbar-h)); justify-content: center }
 
 .tv-below {
   position: relative;
@@ -218,7 +317,7 @@ app-tv-chat.chat-mobile { display: none; }
   .tv-room:not(.tile-mode) .tv-set:has(.qr-rail) {
     /* 1.5rem em cima (padding do palco) + 1.5rem embaixo (margin da EPG). */
     height: 100vh;
-    height: calc(var(--tv-viewport-height, 100dvh) - 3rem);
+    height: calc(var(--tv-viewport-height, 100dvh) - 3rem - var(--tv-topbar-h));
   }
   .tv-room:not(.tile-mode) .tv-set:has(.qr-rail) .tv-screen {
     align-self: stretch;
@@ -787,6 +886,8 @@ app-tv-chat.chat-mobile { display: none; }
 
 @media (max-width: 640px) {
   .tv-room { padding-bottom: 0.5rem; }
+  .tv-topbar { padding: 0 0.75rem; }
+  .tv-user-dropdown { width: 13rem; }
   .tv-stage { padding: 0.5rem 0.5rem 0; }
   .tv-set {
     padding: 0.5rem;

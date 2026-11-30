@@ -1,6 +1,63 @@
 <div class="tv-room" [class.tile-mode]="tileMode()"
      [style.--tv-viewport-height]="alturaViewport() + 'px'">
 
+  <header class="tv-topbar">
+    <div class="tv-topbar-marca">
+      <span class="tv-topbar-selo"><span class="live-dot"></span> TV AO VIVO</span>
+    </div>
+
+    <div class="tv-user-menu">
+      <button type="button" class="tv-user-btn" (click)="toggleMenuUsuario()"
+              [attr.aria-expanded]="menuUsuarioAberto()" aria-label="Menu do usuário"
+              title="Menu do usuário">
+        <span class="tv-user-icone">👤</span>
+      </button>
+
+      @if (menuUsuarioAberto()) {
+        <div class="tv-user-dropdown" (click)="$event.stopPropagation()">
+          <div class="tv-user-cabecalho">
+            @if (auth.isAuthenticated()) {
+              <p class="tv-user-nome">{{ auth.user()?.name }}</p>
+              <p class="tv-user-email">{{ auth.user()?.email }}</p>
+            } @else {
+              <p class="tv-user-nome">Visitante</p>
+              <p class="tv-user-email">Entre para salvar suas preferências</p>
+            }
+          </div>
+
+          @if (auth.isAuthenticated()) {
+            <button type="button" class="tv-user-item" (click)="irParaMenu('/account')">
+              <span class="tv-user-item-icone">👤</span> Minha conta
+            </button>
+            <button type="button" class="tv-user-item" (click)="irParaMenu('/account/settings')">
+              <span class="tv-user-item-icone">⚙️</span> Configurações
+            </button>
+            @if (auth.isAdmin()) {
+              <button type="button" class="tv-user-item" (click)="irParaMenu('/admin')">
+                <span class="tv-user-item-icone">📊</span> Administração
+              </button>
+            }
+            <div class="tv-user-sep"></div>
+            <button type="button" class="tv-user-item tv-user-sair" (click)="sairMenu()">
+              <span class="tv-user-item-icone">🚪</span> Sair
+            </button>
+          } @else {
+            <button type="button" class="tv-user-item" (click)="abrirAuthMenu('login')">
+              <span class="tv-user-item-icone">🔑</span> Entrar
+            </button>
+            <button type="button" class="tv-user-item" (click)="abrirAuthMenu('register')">
+              <span class="tv-user-item-icone">📝</span> Criar conta
+            </button>
+            <div class="tv-user-sep"></div>
+            <button type="button" class="tv-user-item" (click)="irParaMenu('/auth/password-recovery')">
+              <span class="tv-user-item-icone">🔐</span> Recuperar senha
+            </button>
+          }
+        </div>
+      }
+    </div>
+  </header>
+
   <div class="ao-vivo-main">
 
   <div class="tv-stage">
