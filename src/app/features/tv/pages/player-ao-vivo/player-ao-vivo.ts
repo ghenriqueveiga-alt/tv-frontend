@@ -970,12 +970,14 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
       const slotIdx2 = (oh * 60 + slotMinutes) / 30 - (bh * 60 + bm) / 30;
       seekBase = slotIdx2 * 30 * 60 + (om % 30) * 60 + multiSlotOffset;
     } else if (this.linhaService.slot()) {
-      // Linha pinada exatamente no início do bloco: a grade desenha a linha
-      // no topo da faixa do EPISÓDIO, então o player entra direto no 0:00 do
-      // vídeo. Antes seekBase era 0 e adjustedSeek virava −topFree, que
-      // segurava a tela em "Aguardando" o tempo livre de cima — como se a
-      // linha marcasse o início do BLOCO.
-      seekBase = topFree + multiSlotOffset;
+      // Player obedece a posição da linha vermelha dentro do slot de 30 min.
+      // Se a linha está em 20:15, o vídeo começa aos 15 min; se está em 20:00,
+      // começa aos 0 min. Antes o player sempre entrava no 0:00 do episódio,
+      // ignorando onde a linha estava marcada na grade.
+      const [oh, om] = this.linhaService.slot()!.split(':').map(Number);
+      const slotMinutes = (om < 30) ? 0 : 30;
+      const slotIdx2 = (oh * 60 + slotMinutes) / 30 - (bh * 60 + bm) / 30;
+      seekBase = slotIdx2 * 30 * 60 + (om % 30) * 60 + multiSlotOffset;
     } else if (overrideSlot) {
       seekBase = multiSlotOffset;
     } else {
