@@ -2208,13 +2208,25 @@ export class Grade implements OnInit, OnDestroy {
     }, 60);
   }
 
-  /** Clique na linha da lista: leva a grade até o slot/dia dela, sem sair da
-   *  grade (o ▶ ao lado é quem abre o ao-vivo). */
+  /** Clique na linha da lista: troca a grade para a página (episódio) da linha
+   *  e rola até o slot/dia dela, sem sair da grade (o ▶ é quem abre o ao-vivo). */
   focarLinha(linha: LinhaItem): void {
     if (linha.diaIdx === null) return;
     this.linhasPainel.set(false);
-    this.scrollParaSlot(linha.slot ?? '', linha.diaIdx);
-    setTimeout(() => this.cdr.detectChanges(), 0);
+    const pagina = linha.pagina;
+    const trocaPagina = pagina >= 0 && pagina < this.totalPages() && pagina !== this.currentPage();
+    if (trocaPagina) {
+      this.goToPage(pagina);
+      // goToPage atualiza os sinais/caches; espera o DOM renderizar a nova
+      // página antes de rolar, senão a grade ainda teria o conteúdo antigo.
+      setTimeout(() => {
+        this.cdr.detectChanges();
+        this.scrollParaSlot(linha.slot ?? '', linha.diaIdx as number);
+      }, 0);
+    } else {
+      this.scrollParaSlot(linha.slot ?? '', linha.diaIdx);
+      setTimeout(() => this.cdr.detectChanges(), 0);
+    }
   }
 
   /** Abre a rota daquele episódio com a linha já ativa — a tela é a mesma do
