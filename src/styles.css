@@ -1,3 +1,8 @@
 /* You can add global styles to this file, and also import other style files */
 
 @import "tailwindcss";
+
+/* Player em "tela cheia por CSS" (browsers embutidos sem Fullscreen API). */
+body.tv-fullscreen-fallback-body {
+  overflow: hidden !important;
+}

@@ -175,7 +175,9 @@
               <option value="alto">alto (HD)</option>
             </select>
           }
-          <button (click)="toggleFullscreen()" class="live-btn" aria-label="Tela cheia">⛶</button>
+          <button (click)="toggleFullscreen()" class="live-btn"
+                  [attr.aria-label]="isFullscreen() ? 'Sair da tela cheia' : 'Tela cheia'"
+                  [attr.title]="isFullscreen() ? 'Sair da tela cheia' : 'Tela cheia'">⛶</button>
         </div>
       </div>
 

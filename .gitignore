@@ -31,6 +31,7 @@ yarn-error.log
 
 # Logs locais de build e do Tor
 *.log
+tor_log.txt
 
 # Miscellaneous
 /.angular/cache

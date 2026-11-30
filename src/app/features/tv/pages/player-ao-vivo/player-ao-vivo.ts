@@ -274,6 +274,18 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
     () => (this.isFullscreen() && !this.showFsUi()) || (!this.isFullscreen() && this.dismissed()),
   );
 
+  /** Fullscreen pode vir da API padrão ou dos prefixos usados por WebKit/Gecko. */
+  private get fullscreenElement(): Element | null {
+    const doc = document as Document & {
+      webkitFullscreenElement?: Element | null;
+      mozFullScreenElement?: Element | null;
+    };
+    return document.fullscreenElement
+      ?? doc.webkitFullscreenElement
+      ?? doc.mozFullScreenElement
+      ?? null;
+  }
+
   /**
    * Celular/tablet: não existe "mouse em cima" de verdade. Sem isso o OSD
    * (faixa com volume e AO VIVO) nascia aberto e nunca saía da tela.
@@ -284,6 +296,12 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
     window.matchMedia('(hover: none), (pointer: coarse)').matches;
 
   private fsIdleTimer: any;
+  /** Timer que detecta Fullscreen API bloqueada (ex.: browser embutido/Electron). */
+  private fsAttemptTimer: any;
+  /** true quando usamos o fallback CSS porque o navegador não entrou em fullscreen. */
+  private fsFallbackAtivo = false;
+  /** Invalida callbacks de uma tentativa de fullscreen já abandonada. */
+  private fsTentativa = 0;
   /** Esconde sozinho o OSD aberto por toque (dedo não dispara mouseleave). */
   private touchIdleTimer: any;
   private lastMouseX = -1;
@@ -295,13 +313,27 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
     this.dismissed.set(true);
   };
 
+  /** No fallback, o Escape precisa sair — o nativo já é tratado pelo navegador. */
+  private readonly keyDownHandler = (ev: KeyboardEvent) => {
+    if (ev.key === 'Escape' && this.fsFallbackAtivo) {
+      ev.preventDefault();
+      this.sairFullscreenFallback();
+    }
+  };
+
   private readonly fsChangeHandler = () => {
-    const fs = !!document.fullscreenElement;
+    const nativo = !!this.fullscreenElement;
+    // Se o nativo entrou depois do fallback, remove a classe CSS e mantém o
+    // estado ligado — não queremos duas camadas de tela cheia ao mesmo tempo.
+    if (nativo && this.fsFallbackAtivo) this.removerClasseFallback();
+    const fs = nativo || this.fsFallbackAtivo;
     this.isFullscreen.set(fs);
     this.lastMouseX = -1;
     this.lastMouseY = -1;
     if (fs) {
-      this.showFsUi.set(false);
+      // Mostra a barra ao entrar: se ela nascer escondida, o botão de sair
+      // da tela cheia fica inalcançável (principalmente no toque).
+      this.showFsUi.set(true);
       this.scheduleFsHide();
     } else {
       this.showFsUi.set(true);
@@ -599,6 +631,9 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
     });
 
     document.addEventListener('fullscreenchange', this.fsChangeHandler);
+    document.addEventListener('webkitfullscreenchange', this.fsChangeHandler);
+    document.addEventListener('mozfullscreenchange', this.fsChangeHandler);
+    document.addEventListener('keydown', this.keyDownHandler);
     document.addEventListener('click', this.docClickHandler);
     // Celular: a barra de volume/AO VIVO começa escondida (sem mouse ela
     // ficava presa sobre o vídeo para sempre). Um toque na tela a mostra.
@@ -621,8 +656,12 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
     this._linhaSub?.unsubscribe();
     this.sseSub?.unsubscribe();
     document.removeEventListener('fullscreenchange', this.fsChangeHandler);
+    document.removeEventListener('webkitfullscreenchange', this.fsChangeHandler);
+    document.removeEventListener('mozfullscreenchange', this.fsChangeHandler);
+    document.removeEventListener('keydown', this.keyDownHandler);
     document.removeEventListener('click', this.docClickHandler);
     window.removeEventListener('resize', this.aoRedimensionar);
+    if (this.fsAttemptTimer) clearTimeout(this.fsAttemptTimer);
     if (this.fsIdleTimer) clearTimeout(this.fsIdleTimer);
     if (this.touchIdleTimer) clearTimeout(this.touchIdleTimer);
     if (this.avisoTimer) clearTimeout(this.avisoTimer);
@@ -668,12 +707,13 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
 
   onScreenPointerLeave(event: PointerEvent): void {
     if (event.pointerType !== 'mouse') return;
-    if (this.fsIdleTimer) clearTimeout(this.fsIdleTimer);
     if (this.isFullscreen()) {
-      this.showFsUi.set(false);
-    } else {
-      this.dismissed.set(true);
+      // Entrar/sair do fullscreen muda o layout e o navegador dispara leave.
+      // Não esconde na hora: o timer de ociosidade já faz isso em 2,5s.
+      return;
     }
+    if (this.fsIdleTimer) clearTimeout(this.fsIdleTimer);
+    this.dismissed.set(true);
   }
 
   private scheduleTouchHide(): void {
@@ -1789,11 +1829,99 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
   toggleFullscreen(): void {
     const el = this.wrapRef?.nativeElement;
     if (!el) return;
-    if (document.fullscreenElement) {
-      document.exitFullscreen().catch(() => {});
-    } else if (el.requestFullscreen) {
-      el.requestFullscreen().catch(() => {});
+
+    // Cada clique invalida o clique anterior (evita promise tardia reabrir).
+    const tentativa = ++this.fsTentativa;
+
+    if (this.fsFallbackAtivo) {
+      this.sairFullscreenFallback();
+      return;
     }
+
+    const doc = document as Document & {
+      exitFullscreen?: () => Promise<void>;
+      webkitExitFullscreen?: () => Promise<void>;
+      mozCancelFullScreen?: () => Promise<void>;
+    };
+    const alvo = el as HTMLElement & {
+      webkitRequestFullscreen?: () => Promise<void>;
+      mozRequestFullScreen?: () => Promise<void>;
+    };
+
+    if (this.fullscreenElement) {
+      const sair = doc.exitFullscreen
+        ?? doc.webkitExitFullscreen
+        ?? doc.mozCancelFullScreen;
+      if (sair) {
+        Promise.resolve(sair.call(document)).catch(() => {
+          if (tentativa === this.fsTentativa) this.entrarFullscreenFallback();
+        });
+      }
+      return;
+    }
+
+    const entrar = alvo.requestFullscreen
+      ?? alvo.webkitRequestFullscreen
+      ?? alvo.mozRequestFullScreen;
+
+    if (!entrar) {
+      this.entrarFullscreenFallback();
+      return;
+    }
+
+    Promise.resolve(entrar.call(alvo)).then(() => {
+      // Electron/browsers embutidos podem resolver a promise sem entrar no
+      // fullscreen de verdade. Nesse caso usamos o fallback CSS.
+      if (tentativa === this.fsTentativa && !this.fullscreenElement && !this.fsFallbackAtivo) {
+        this.entrarFullscreenFallback();
+      }
+    }).catch(() => {
+      if (tentativa !== this.fsTentativa) return;
+      // Alguns navegadores móveis só aceitam fullscreen no próprio <video>.
+      const video = this.videoRef?.nativeElement as (HTMLVideoElement & {
+        webkitEnterFullscreen?: () => void;
+      }) | undefined;
+      try { video?.webkitEnterFullscreen?.call(video); } catch { /* sem fullscreen */ }
+      if (!this.fullscreenElement && !this.fsFallbackAtivo) this.entrarFullscreenFallback();
+    });
+
+    // Nesses ambientes a promise nem resolve nem rejeita — timeout decide.
+    if (this.fsAttemptTimer) clearTimeout(this.fsAttemptTimer);
+    this.fsAttemptTimer = setTimeout(() => {
+      if (tentativa === this.fsTentativa && !this.fullscreenElement && !this.fsFallbackAtivo) {
+        this.entrarFullscreenFallback();
+      }
+    }, 400);
+  }
+
+  private entrarFullscreenFallback(): void {
+    const el = this.wrapRef?.nativeElement;
+    if (!el || this.fsFallbackAtivo) return;
+    if (this.fsAttemptTimer) clearTimeout(this.fsAttemptTimer);
+    this.fsFallbackAtivo = true;
+    el.classList.add('tv-fullscreen-fallback');
+    document.body.classList.add('tv-fullscreen-fallback-body');
+    this.isFullscreen.set(true);
+    this.showFsUi.set(true);
+    this.scheduleFsHide();
+  }
+
+  private removerClasseFallback(): void {
+    const el = this.wrapRef?.nativeElement;
+    el?.classList.remove('tv-fullscreen-fallback');
+    document.body.classList.remove('tv-fullscreen-fallback-body');
+    this.fsFallbackAtivo = false;
+    if (this.fsAttemptTimer) clearTimeout(this.fsAttemptTimer);
+  }
+
+  private sairFullscreenFallback(): void {
+    if (!this.fsFallbackAtivo) return;
+    this.removerClasseFallback();
+    if (this.fullscreenElement) return; // o nativo assumiu a tela
+    this.isFullscreen.set(false);
+    this.showFsUi.set(true);
+    this.dismissed.set(false);
+    if (this.fsIdleTimer) clearTimeout(this.fsIdleTimer);
   }
 
   get liveElapsed(): number {

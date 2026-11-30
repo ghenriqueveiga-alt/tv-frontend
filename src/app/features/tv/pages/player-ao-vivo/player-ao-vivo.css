@@ -115,6 +115,31 @@
   align-self: stretch;
 }
 
+/* A tela precisa ocupar o viewport inteiro também em WebKit/Gecko, sem
+   manter o aspect-ratio/border-radius do player normal. */
+.tv-screen:fullscreen,
+.tv-screen:-webkit-full-screen,
+.tv-screen:-moz-full-screen {
+  width: 100vw !important;
+  height: 100vh !important;
+  height: 100dvh !important;
+  aspect-ratio: auto !important;
+  border-radius: 0 !important;
+}
+
+/* Fallback para browsers embutidos (Electron/OpenCode) onde a Fullscreen API
+   é bloqueada: o próprio player ocupa o viewport e fica acima de tudo. */
+.tv-screen.tv-fullscreen-fallback {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  height: 100dvh !important;
+  aspect-ratio: auto !important;
+  border-radius: 0 !important;
+  z-index: 2147483647;
+}
+
 /* sem sinal: bezels iguais (linhas fixas do grid) e tela ocupando o miolo */
 .tv-room:has(.tv-static) .tv-set { grid-template-rows: 1.75rem minmax(0, 1fr) 1.75rem; max-width: 760px }
 .tv-room:has(.tv-static) .tv-screen { aspect-ratio: 16 / 9 }
