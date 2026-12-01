@@ -1048,11 +1048,14 @@ export class Grade implements OnInit, OnDestroy {
   }
 
   nextPage(): void {
-    this.goToPage(this.currentPage() + 1);
+    // Dá a volta no último episódio: ficar preso na última página (ex.: 118)
+    // impedia qualquer mudança pelo botão → a grade parecia travada.
+    this.goToPage((this.currentPage() + 1) % this.totalPages());
   }
 
   prevPage(): void {
-    this.goToPage(this.currentPage() - 1);
+    const total = this.totalPages();
+    this.goToPage((this.currentPage() - 1 + total) % total);
   }
 
   /** Rolagem garantida: em aba oculta o Chrome descarta a animação suave
@@ -2282,21 +2285,24 @@ export class Grade implements OnInit, OnDestroy {
     }
   }
 
-  /** Abre a rota daquele episódio com a linha já ativa — a tela é a mesma do
-   *  ao-vivo de hoje (player, cards Agora/A seguir, chat, controles). */
+  /** Query da rota ao-vivo da linha. A URL completa fica no `routerLink` do
+   *  chip/▶, então o botão do meio do mouse abre numa aba nova (o clique
+   *  normal continua navegando na aba atual pelo RouterLink). */
+  linhaQueryParams(linha: LinhaItem): Record<string, string | number | undefined> {
+    return {
+      slot: linha.slot ?? undefined,
+      dia: linha.diaIdx ?? undefined,
+      cor: linha.cor,
+      linha: linha.id,
+    };
+  }
+
+  /** Prepara a linha ativa; a navegação em si é feita pelo `routerLink`. */
   assistirLinha(linha: LinhaItem): void {
     this.linhasPainel.set(false);
     this._navegandoParaPlayer = true;
     this.nowLineOverride.set(linha.slot);
     this.linhaService.ativarLinha(linha.id);
-    void this.router.navigate(['/tv/ao-vivo/pagina', linha.pagina], {
-      queryParams: {
-        slot: linha.slot ?? undefined,
-        dia: linha.diaIdx ?? undefined,
-        cor: linha.cor,
-        linha: linha.id,
-      },
-    });
   }
 
   removerLinha(linha: LinhaItem): void {

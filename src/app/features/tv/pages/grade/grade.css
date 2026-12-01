@@ -147,6 +147,7 @@
   color: #fff; font-size: 9px; font-weight: 700; line-height: 1.4;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   cursor: pointer; box-shadow: 0 3px 10px rgba(15,23,42,.3);
+  text-decoration: none; display: flex; align-items: center;
 }
 .linha-chip:hover { filter: brightness(1.2); }
 
@@ -205,6 +206,7 @@
   width: 22px; height: 22px; flex-shrink: 0; border-radius: 6px; cursor: pointer;
   display: grid; place-items: center; font-size: 11px; line-height: 1;
   background: var(--g-surface); border: 1px solid var(--g-border); color: var(--g-text-dim);
+  text-decoration: none;
 }
 .linha-assistir:hover { background: #16a34a; border-color: #16a34a; color: #fff; }
 .linha-remover:hover { background: #dc2626; border-color: #dc2626; color: #fff; }

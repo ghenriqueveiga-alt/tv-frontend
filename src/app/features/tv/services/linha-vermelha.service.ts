@@ -61,6 +61,9 @@ export class LinhaVermelhaService implements OnDestroy {
   private _pollTimer: any;
   private _lastServerState: string = '';
   private _http: HttpClient | null = null;
+  /** Janela curta em que a página escolhida na grade não pode ser sobrescrita
+   *  por um estado antigo que ainda estava em voo no polling. */
+  private _paginaLocalAte = 0;
 
   private _storageHandler = (e: StorageEvent) => {
     if (e.key !== this._chave()) return;
@@ -157,12 +160,16 @@ export class LinhaVermelhaService implements OnDestroy {
         if (key === this._lastServerState) return;
         this._lastServerState = key;
 
+        const paginaRemota = state.pagina ?? 0;
+        const preservarPaginaLocal = Date.now() < this._paginaLocalAte;
         const localChanged = this.slot() !== state.slot ||
-          this.pagina() !== state.pagina ||
+          (!preservarPaginaLocal && this.pagina() !== paginaRemota) ||
           this.diaIdx() !== state.diaIdx;
 
         this.slot.set(state.slot ?? null);
-        this.pagina.set(state.pagina ?? 0);
+        // Uma troca de página feita agora na grade é a fonte da verdade: não
+        // deixa um GET atrasado trazer a página antiga e travar a grade nela.
+        this.pagina.set(preservarPaginaLocal ? this.pagina() : paginaRemota);
         this.diaIdx.set(state.diaIdx ?? null);
         this.desde.set(state.desde ?? 0);
         this.removidas.set(this._normalizarRemovidas(state.removidas));
@@ -176,12 +183,15 @@ export class LinhaVermelhaService implements OnDestroy {
             diaIdx: this.diaIdx(),
           });
         }
+        if (preservarPaginaLocal && paginaRemota !== this.pagina()) {
+          this._pushServerState(true);
+        }
       },
       error: () => { },
     });
   }
 
-  private _pushServerState(): void {
+  private _pushServerState(forcar = false): void {
     if (!this._http) return;
     const http = this._http;
     const local = this._estado();
@@ -190,6 +200,13 @@ export class LinhaVermelhaService implements OnDestroy {
       this._lastServerState = JSON.stringify(estado);
       http.post(this.apiUrl, estado).subscribe({ next: () => { }, error: () => { } });
     };
+
+    // Troca de página é local e imediata: publica direto, sem o GET/merge que
+    // podia devolver um estado mais antigo e reapagar a página escolhida.
+    if (forcar) {
+      enviar(local);
+      return;
+    }
 
     // Merge com o que já está no servidor: um cliente que abriu a página antes
     // das linhas serem criadas não pode apagar a lista ao publicar seu estado.
@@ -325,11 +342,13 @@ export class LinhaVermelhaService implements OnDestroy {
   acompanharPagina(pagina: number): void {
     if (this.pagina() === pagina) return;
     this.pagina.set(pagina);
+    this._paginaLocalAte = Date.now() + 2500;
     const ativa = this.linhaAtiva();
     if (ativa) {
       this.linhas.set(this.linhas().map(l => l.id === ativa.id ? { ...l, pagina } : l));
     }
-    this._pushServerState();
+    // Publica a nova página antes de qualquer polling poder devolver a antiga.
+    this._pushServerState(true);
   }
 
   limpar(): void {
