@@ -73,7 +73,7 @@
                         (click)="criarLinhaManual()">＋ Criar linha</button>
               </div>
               @if (linhaService.linhas().length === 0) {
-                <p class="linhas-vazio">Nenhuma linha ainda. Escolha página, dia e horário acima.</p>
+                <p class="linhas-vazio">Nenhuma linha ainda. Escolha semana, dia e horário acima.</p>
               }
               @for (linha of linhaService.linhas(); track linha.id) {
                 <div class="linha-item" [class.ativa]="linhaService.ativaId() === linha.id"
@@ -83,7 +83,7 @@
                   <a class="linha-assistir"
                      [routerLink]="['/tv/ao-vivo/pagina', linha.pagina]"
                      [queryParams]="linhaQueryParams(linha)"
-                     (click)="$event.stopPropagation(); assistirLinha(linha)"
+                     (click)="$event.stopPropagation(); assistirLinha(linha, $event)"
                      title="Abrir o ao-vivo deste episódio (botão do meio abre outra aba)">▶</a>
                   <button type="button" class="linha-remover"
                           (click)="$event.stopPropagation(); removerLinha(linha)"
@@ -164,18 +164,18 @@
     <div style="background: var(--g-surface); border-bottom: 1px solid var(--g-border);" class="pag-barra">
       <span class="pag-tag">Semanas</span>
       <a class="pag-seta"
-         [routerLink]="[]"
+         [routerLink]="['/tv/grade']"
          [queryParams]="paginaAnteriorQuery()"
-         (click)="prevPage()"
+         (click)="prevPageClick($event)"
          title="Semana anterior (botão do meio abre outra aba)"
          aria-label="Semana anterior">
         &larr;
       </a>
       <div class="pag-scroll" #pagScroll>
         @for (label of pageLabels; track label; let i = $index) {
-          <a [routerLink]="[]"
+          <a [routerLink]="['/tv/grade']"
              [queryParams]="paginaQuery(i)"
-             (click)="goToPage(i)"
+             (click)="pageLinkClick($event, i)"
              class="filter-tab"
              [attr.data-pag]="i"
              [class.active]="currentPage() === i"
@@ -186,9 +186,9 @@
         }
       </div>
       <a class="pag-seta"
-         [routerLink]="[]"
+         [routerLink]="['/tv/grade']"
          [queryParams]="paginaProximaQuery()"
-         (click)="nextPage()"
+         (click)="nextPageClick($event)"
          title="Próxima semana (botão do meio abre outra aba)"
          aria-label="Próxima semana">
         &rarr;
@@ -198,15 +198,15 @@
 
   <!-- Floating Page Nav -->
   @if (totalPages() > 1) {
-    <a (click)="prevPage()"
-       [routerLink]="[]"
+    <a (click)="prevPageClick($event)"
+       [routerLink]="['/tv/grade']"
        [queryParams]="paginaAnteriorQuery()"
        class="fixed left-2 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full flex items-center justify-center text-xl font-bold transition-all"
        style="opacity:.8; background:rgba(30,41,58,.85); border:1px solid rgba(148,163,184,.15); color:#e2e8f0; text-decoration:none">
       ‹
     </a>
-    <a (click)="nextPage()"
-       [routerLink]="[]"
+    <a (click)="nextPageClick($event)"
+       [routerLink]="['/tv/grade']"
        [queryParams]="paginaProximaQuery()"
        class="fixed right-2 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full flex items-center justify-center text-xl font-bold transition-all"
        style="opacity:.8; background:rgba(30,41,58,.85); border:1px solid rgba(148,163,184,.15); color:#e2e8f0; text-decoration:none">
@@ -442,7 +442,7 @@
       <a class="linha-chip"
          [routerLink]="['/tv/ao-vivo/pagina', linha.pagina]"
          [queryParams]="linhaQueryParams(linha)"
-         (click)="assistirLinha(linha)"
+         (click)="assistirLinha(linha, $event)"
          [title]="'Abrir o ao-vivo: ' + linha.nome + ' (botão do meio abre outra aba)'">▶ {{ linha.nome }}</a>
     </div>
   }

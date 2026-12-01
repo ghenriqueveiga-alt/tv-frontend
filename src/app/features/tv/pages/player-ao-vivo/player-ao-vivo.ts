@@ -153,9 +153,8 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
   }
 
   /**
-   * Página vigente da grade. A grade grava aqui (acompanharPagina) e o player
-   * obedece — com ou sem linha manual posicionada. Antes só obedecia quando
-   * havia um slot manual, e aí o "ao vivo" ficava preso na página 0.
+   * Página vigente do player: vem da linha ativa. A grade navega por semanas
+   * de forma independente, para não arrastar o ao-vivo (nem ser arrastada).
    */
   private paginaAlvo(): number {
     return this.linhaService.pagina();

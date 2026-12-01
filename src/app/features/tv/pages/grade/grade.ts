@@ -94,10 +94,6 @@ export class Grade implements OnInit, OnDestroy {
   private readonly sanitizer = inject(DomSanitizer);
   private readonly cdr = inject(ChangeDetectorRef);
   private _linhaSub: any;
-  /** Evita que a reação a mudanca$ troque a página da grade (e reescreva a URL)
-   *  no meio da navegação para o ao-vivo de uma linha recém-selecionada. */
-  private _navegandoParaPlayer = false;
-
   private nowDate(): Date {
     return this.serverTime.ready() ? this.serverTime.now() : new Date();
   }
@@ -512,9 +508,9 @@ export class Grade implements OnInit, OnDestroy {
   ngOnInit(): void {
     const qp = this.route.snapshot.queryParamMap.get('page');
     const parsed = qp !== null ? parseInt(qp, 10) : NaN;
-    // Sem ?page explícito, a grade abre na página da linha vermelha (a mesma
-    // que o "ao vivo" está exibindo) para os dois nunca divergirem.
-    this.pendingPage = !isNaN(parsed) && parsed > 0 ? parsed : this.linhaService.pagina();
+    // A página da grade é independente da linha ativa. Seguir a linha aqui
+    // travava a grade na página dela (ex.: 118) e impedia trocar de semana.
+    this.pendingPage = !isNaN(parsed) && parsed > 0 ? parsed : 0;
     this.carregarPropagandas();
     this._timerInterval = setInterval(() => {
       this.currentTime.set(this.nowDate());
@@ -525,13 +521,9 @@ export class Grade implements OnInit, OnDestroy {
       if (this.nowLineOverride() !== null && this.nowLineOverride() !== serviceSlot) {
         this.nowLineOverride.set(null);
       }
-      // Mudança vinda de fora (outra aba/dispositivo): a grade acompanha a
-      // página da linha para não divergir do "ao vivo". As trocas feitas por
-      // esta própria grade não emitem mudanca$, então não há ciclo.
-      const pag = this.linhaService.pagina();
-      if (!this._navegandoParaPlayer && this.totalPages() > 0 && pag >= 0 && pag < this.totalPages() && pag !== this.currentPage()) {
-        this.goToPage(pag);
-      }
+      // A linha ativa Controla o player, mas NÃO controla a grade: a semana
+      // exibida aqui é escolhida pelo usuário (clique ou ?page=). Seguir a
+      // linha fazia a grade voltar sempre para a página dela (ex.: 118).
       setTimeout(() => this.cdr.detectChanges());
     });
     this.tvService.listGrades(0, 100).subscribe({
@@ -1002,7 +994,8 @@ export class Grade implements OnInit, OnDestroy {
         this.totalPages.set(maxPages);
         const restored = Math.max(0, Math.min(this.pendingPage, maxPages - 1));
         if (restored > 0) this.currentPage.set(restored);
-        this.linhaService.acompanharPagina(this.currentPage());
+        // A grade NÃO publica a semana no serviço da linha: isso fazia o
+        // player e a própria grade ficarem presos na página da linha ativa.
         this.pendingPage = 0;
         this.pageLabels.length = 0;
         for (let p = 0; p < maxPages; p++) {
@@ -1015,7 +1008,7 @@ export class Grade implements OnInit, OnDestroy {
         this.rebuildEpisodioCache();
         this.loading.set(false);
         this.maybeRolloverPage();
-        // Página restaurada/deslocada: os marcadores valem para esta página.
+        // Semana restaurada: os marcadores valem para esta semana.
         this.carregarPropagandas();
         // A barra de páginas só passa a existir depois do @if: espera um tick
         // para o ViewChild resolver e então centraliza o botão da página atual.
@@ -1027,11 +1020,30 @@ export class Grade implements OnInit, OnDestroy {
     });
   }
 
+  /** Clique normal troca a semana na aba atual; botão do meio não é tratado
+   *  aqui — o `<a>` cuida de abrir a URL em outra aba. */
+  pageLinkClick(event: MouseEvent, page: number): void {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    this.goToPage(page);
+  }
+
+  prevPageClick(event: MouseEvent): void {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    this.prevPage();
+  }
+
+  nextPageClick(event: MouseEvent): void {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    this.nextPage();
+  }
+
   goToPage(page: number): void {
     if (page < 0 || page >= this.totalPages()) return;
     this.currentPage.set(page);
     this.focarBotaoPagina(page);
-    this.linhaService.acompanharPagina(page);
     void this.router.navigate([], {
       relativeTo: this.route,
       queryParams: page > 0 ? { page } : { page: null },
@@ -2312,10 +2324,11 @@ export class Grade implements OnInit, OnDestroy {
     };
   }
 
-  /** Prepara a linha ativa; a navegação em si é feita pelo `routerLink`. */
-  assistirLinha(linha: LinhaItem): void {
+  /** Prepara a linha ativa; a navegação em si é feita pelo `routerLink`.
+   *  Botão do meio: só o link abre a outra aba, sem mexer nesta. */
+  assistirLinha(linha: LinhaItem, event?: MouseEvent): void {
+    if (event && event.button !== 0) return;
     this.linhasPainel.set(false);
-    this._navegandoParaPlayer = true;
     this.nowLineOverride.set(linha.slot);
     this.linhaService.ativarLinha(linha.id);
   }
