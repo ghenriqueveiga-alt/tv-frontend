@@ -1,10 +1,15 @@
 <section class="chat-card" aria-label="Chat ao vivo">
   <header class="chat-head">
-    <span class="chat-titulo">
-      <span class="chat-dot" [class.chat-dot-on]="chat.conectado()"></span>
-      {{ titulo() }}
-    </span>
-    <span class="chat-usuario-area">
+    <div class="chat-head-topo">
+      <span class="chat-titulo">
+        <span class="chat-dot" [class.chat-dot-on]="chat.conectado()"></span>
+        {{ titulo() }}
+      </span>
+      @if (auth.isAuthenticated()) {
+        <button type="button" class="chat-sair" title="Sair" aria-label="Sair" (click)="sair()">×</button>
+      }
+    </div>
+    <div class="chat-head-acoes">
       @if (auth.isAuthenticated()) {
         @if (chat.banido()) {
           <span class="chat-usuario" [title]="nomeNoChat()">{{ nomeNoChat() }}</span>
@@ -25,10 +30,7 @@
                 aria-label="Limpar as mensagens desta sala" [disabled]="chat.limpando()"
                 (click)="limpar()">Limpar</button>
       }
-      @if (auth.isAuthenticated()) {
-        <button type="button" class="chat-sair" title="Sair" aria-label="Sair" (click)="sair()">×</button>
-      }
-    </span>
+    </div>
   </header>
 
   @if (editandoApelido()) {
