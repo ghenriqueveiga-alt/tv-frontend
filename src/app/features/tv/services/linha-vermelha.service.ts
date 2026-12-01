@@ -40,6 +40,67 @@ interface LinhaState {
   removidas?: string[];
 }
 
+/** Posição efetiva de uma linha: ela não fica presa no slot em que foi criada,
+ *  anda pela grade de 30 em 30 minutos (e de dia em dia), dando a volta na
+ *  semana. `diaIdx`/`slot` são o bloco que o player toca agora; `faseSeg` é o
+ *  quanto já andou dentro dele (a mesma fase do relógio usada pela grade). */
+export interface PosicaoLinha {
+  diaIdx: number;
+  slot: string;
+  faseSeg: number;
+  /** Quantos slots a linha já percorreu desde a criação (0…n). */
+  avancos: number;
+}
+
+const SLOTS_DIA = 48;          // 24 h / 30 min
+const SLOTS_SEMANA = SLOTS_DIA * 7;
+
+/** Minutos (0…1439) de um horário "HH:MM". */
+function minutosDoSlot(slot: string): number | null {
+  const [h, m] = slot.split(':').map(Number);
+  if (!Number.isFinite(h) || !Number.isFinite(m)) return null;
+  return h * 60 + m;
+}
+
+/**
+ * Calcula onde a linha está agora. A âncora é `linha.desde` (criação, comum a
+ * todas as abas/dispositivos): a fase inicial é a do relógio naquele instante e
+ * a cada 30 min ela ganha +1 slot. Assim o marcador da grade e o player usam
+ * exatamente o mesmo bloco, sem reiniciar o bloco anterior.
+ */
+export function posicaoLinha(
+  linha: Pick<LinhaItem, 'slot' | 'diaIdx' | 'desde'>,
+  agoraMs: number = Date.now(),
+): PosicaoLinha | null {
+  if (!linha.slot) return null;
+  const minutos = minutosDoSlot(linha.slot);
+  if (minutos === null) return null;
+
+  const slotIdx = ((Math.round(minutos / 30) % SLOTS_DIA) + SLOTS_DIA) % SLOTS_DIA;
+  const desde = linha.desde > 0 ? linha.desde : agoraMs;
+  const base = new Date(desde);
+  // Fase do relógio na criação: quanto já tinha andado do slot de 30 min.
+  const faseBase = (base.getMinutes() % 30) * 60 + base.getSeconds() + base.getMilliseconds() / 1000;
+  // Sem dia definido, ancora no dia da criação (segunda = 0 … domingo = 6).
+  const diaBase = linha.diaIdx !== null && linha.diaIdx !== undefined
+    ? ((Math.trunc(linha.diaIdx) % 7) + 7) % 7
+    : (base.getDay() + 6) % 7;
+
+  const decorrido = Math.max(0, (agoraMs - desde) / 1000);
+  const total = decorrido + faseBase;
+  const avancos = Math.floor(total / (30 * 60));
+  const faseSeg = total - avancos * 30 * 60;
+
+  const absoluto = diaBase * SLOTS_DIA + slotIdx + avancos;
+  const pos = ((absoluto % SLOTS_SEMANA) + SLOTS_SEMANA) % SLOTS_SEMANA;
+  const diaIdx = Math.floor(pos / SLOTS_DIA);
+  const slotDoDia = pos % SLOTS_DIA;
+  const hora = Math.floor(slotDoDia / 2).toString().padStart(2, '0');
+  const minuto = slotDoDia % 2 === 0 ? '00' : '30';
+
+  return { diaIdx, slot: `${hora}:${minuto}`, faseSeg, avancos };
+}
+
 @Injectable({ providedIn: 'root' })
 export class LinhaVermelhaService implements OnDestroy {
 

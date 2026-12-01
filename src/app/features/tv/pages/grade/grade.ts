@@ -5,7 +5,7 @@ import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { TvService, GradeOutput, BlocoOutput, ProgramaOutput } from '../../services/tv.service';
 import { PropagandaService, PropagandaPosicaoCode } from '../../services/propaganda.service';
 import { PropagandaModal, PropagandaContexto, sobrasCentralizadas } from './propaganda-modal';
-import { LinhaVermelhaService, LinhaItem, CORES_LINHA } from '../../services/linha-vermelha.service';
+import { LinhaVermelhaService, LinhaItem, CORES_LINHA, PosicaoLinha, posicaoLinha } from '../../services/linha-vermelha.service';
 import { ServerTimeService } from '../../../../core/services/server-time.service';
 import { GradeThemeService, TemaGrade } from '../../../../core/services/grade-theme.service';
 import { environment } from '../../../../../environments/environment';
@@ -2295,6 +2295,9 @@ export class Grade implements OnInit, OnDestroy {
    *  e rola até o slot/dia dela, sem sair da grade (o ▶ é quem abre o ao-vivo). */
   focarLinha(linha: LinhaItem): void {
     if (linha.diaIdx === null) return;
+    const pos = posicaoLinha(linha, this.currentTime().getTime());
+    const slot = pos?.slot ?? linha.slot ?? '';
+    const diaIdx = pos?.diaIdx ?? linha.diaIdx;
     this.linhasPainel.set(false);
     const pagina = linha.pagina;
     const trocaPagina = pagina >= 0 && pagina < this.totalPages() && pagina !== this.currentPage();
@@ -2304,10 +2307,10 @@ export class Grade implements OnInit, OnDestroy {
       // página antes de rolar, senão a grade ainda teria o conteúdo antigo.
       setTimeout(() => {
         this.cdr.detectChanges();
-        this.scrollParaSlot(linha.slot ?? '', linha.diaIdx as number);
+        this.scrollParaSlot(slot, diaIdx);
       }, 0);
     } else {
-      this.scrollParaSlot(linha.slot ?? '', linha.diaIdx);
+      this.scrollParaSlot(slot, diaIdx);
       setTimeout(() => this.cdr.detectChanges(), 0);
     }
   }
@@ -2316,10 +2319,11 @@ export class Grade implements OnInit, OnDestroy {
    *  chip/▶, então o botão do meio do mouse abre numa aba nova (o clique
    *  normal continua navegando na aba atual pelo RouterLink). */
   linhaQueryParams(linha: LinhaItem): Record<string, string | number | undefined> {
+    const pos = posicaoLinha(linha, this.currentTime().getTime());
     return {
       pagina: linha.pagina,
-      slot: linha.slot ?? undefined,
-      dia: linha.diaIdx ?? undefined,
+      slot: pos?.slot ?? linha.slot ?? undefined,
+      dia: pos?.diaIdx ?? linha.diaIdx ?? undefined,
       cor: linha.cor,
       linha: linha.id,
     };
@@ -2332,7 +2336,8 @@ export class Grade implements OnInit, OnDestroy {
     if (event && event.button !== 0) return;
     event?.preventDefault();
     this.linhasPainel.set(false);
-    this.nowLineOverride.set(linha.slot);
+    const pos = posicaoLinha(linha, this.currentTime().getTime());
+    this.nowLineOverride.set(pos?.slot ?? linha.slot);
     // Rota canônica da linha: cada linha tem sua própria página ao-vivo.
     void this.router.navigate(['/tv/ao-vivo/linha', linha.id], {
       queryParams: this.linhaQueryParams(linha),
@@ -2374,6 +2379,20 @@ export class Grade implements OnInit, OnDestroy {
       }
     }
   }
+
+  /** Linhas com a posição efetiva de agora: o marcador acompanha o bloco ATUAL
+   *  da linha (avança a cada :00/:30 e de dia em dia), em vez de ficar preso no
+   *  slot em que ela foi criada. Mesma conta do player (`posicaoLinha`). */
+  readonly linhasPosicionadas = computed<{ linha: LinhaItem; pos: PosicaoLinha }[]>(() => {
+    const t = this.currentTime().getTime();
+    const resultado: { linha: LinhaItem; pos: PosicaoLinha }[] = [];
+    for (const linha of this.linhaService.linhas()) {
+      if (linha.slot === null || linha.diaIdx === null) continue;
+      const pos = posicaoLinha(linha, t);
+      if (pos) resultado.push({ linha, pos });
+    }
+    return resultado;
+  });
 
   readonly nowTimeSlot = computed(() => {
     const override = this.nowLineOverride();
@@ -2476,13 +2495,14 @@ export class Grade implements OnInit, OnDestroy {
     return Math.min(EP_T + EP_H, 0.99);
   }
 
-  /** Posição vertical da linha criada: usa a fase do relógio (minutos desde o
-   *  início do bloco atual) aplicada à própria fileira/página dela. Assim, aos
-   *  :15 a linha de 20:00 fica em 20:15 e continua andando como a padrão. */
+  /** Posição vertical da linha criada: usa a fase do relógio aplicada ao bloco
+   *  ATUAL dela na grade. Como a linha anda de bloco em bloco, a fase continua
+   *  sendo a do relógio, mas o slot/dia vêm de `posicaoLinha` (o mesmo do
+   *  player) — assim o marcador desce junto com o vídeo. */
   fracaoLinhaCriada(linha: LinhaItem): number {
-    const now = this.currentTime();
-    const elapsedSlotMin = now.getMinutes() % 30 + now.getSeconds() / 60;
-    return this.fracaoNoSlot(linha.slot ?? '00:00', linha.diaIdx ?? 0, elapsedSlotMin);
+    const p = posicaoLinha(linha, this.currentTime().getTime());
+    if (!p) return 0;
+    return this.fracaoNoSlot(p.slot, p.diaIdx, p.faseSeg / 60);
   }
 
   private agoraEMSlot(): { diaIdx: number; horarioIdx: number; slotIdx: number } {

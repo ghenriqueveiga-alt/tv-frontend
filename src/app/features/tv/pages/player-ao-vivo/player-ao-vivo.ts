@@ -1,7 +1,7 @@
 import { Component, signal, computed, inject, OnInit, OnDestroy, ViewChild, viewChild, ElementRef, effect, untracked, input, booleanAttribute, output } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { TvService, BlocoOutput, ProgramaDetalhe } from '../../services/tv.service';
-import { LinhaVermelhaService, LinhaItem } from '../../services/linha-vermelha.service';
+import { LinhaVermelhaService, LinhaItem, PosicaoLinha, posicaoLinha } from '../../services/linha-vermelha.service';
 import { PlayerService } from '../../../player/services/player.service';
 import { PlayerQualityService } from '../../services/player-quality.service';
 import { AuthService } from '../../../../core/services/auth.service';
@@ -202,16 +202,25 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
     return this.serverTime.ready() ? this.serverTime.now() : new Date();
   }
 
+  /** Posição ATUAL da linha da sala: ela caminha pela grade (próximo bloco a
+   *  cada :00/:30, e depois o dia seguinte), sempre determinística a partir de
+   *  `desde`. A grade usa o mesmo helper. `null` fora da rota de linha. */
+  private posicaoDaLinha(): PosicaoLinha | null {
+    const linha = this.linhaDestaSala();
+    if (!linha) return null;
+    return posicaoLinha(linha, this.currentTime().getTime());
+  }
+
   /** Estado da sala desta aba. Fora da rota de linha, continua seguindo o
    *  estado global (compatibilidade com `/tv/ao-vivo/pagina/:pagina`). */
   slotSala(): string | null {
     if (!this.idSala()) return this.linhaService.slot();
-    return this.linhaDestaSala()?.slot ?? null;
+    return this.posicaoDaLinha()?.slot ?? this.linhaDestaSala()?.slot ?? null;
   }
 
   private diaSala(): number | null {
     if (!this.idSala()) return this.linhaService.diaIdx();
-    return this.linhaDestaSala()?.diaIdx ?? null;
+    return this.posicaoDaLinha()?.diaIdx ?? this.linhaDestaSala()?.diaIdx ?? null;
   }
 
   private paginaSala(): number {
@@ -1255,10 +1264,12 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
     return 0;
   }
 
-  /** Fase da linha dentro de uma fileira de 30 min. É exatamente o valor que
-   *  a grade usa em `fracaoLinhaCriada` (`currentTime`), então o vídeo começa
-   *  no mesmo ponto em que a linha está desenhada. */
+  /** Fase da linha dentro de uma fileira de 30 min. Vem da MESMA posição que o
+   *  marcador da grade usa, então o vídeo começa no ponto em que a linha está
+   *  desenhada (e continua de onde parou ao entrar no próximo bloco). */
   private faseLinhaSegundos(): number {
+    const p = this.posicaoDaLinha();
+    if (p) return p.faseSeg;
     const now = this.currentTime();
     return (now.getMinutes() % 30) * 60 + now.getSeconds();
   }
