@@ -51,7 +51,7 @@
                 <span class="linhas-contador">{{ linhaService.linhas().length }}/12</span>
               </div>
               <div class="linhas-form">
-                <label class="linha-campo pagina">Página
+                <label class="linha-campo pagina">Semana
                   <input type="number" name="novaPagina" min="1" [max]="totalPages()"
                          [(ngModel)]="novaPagina" />
                 </label>
@@ -162,58 +162,56 @@
   <!-- Pagination Tabs -->
   @if (totalPages() > 1) {
     <div style="background: var(--g-surface); border-bottom: 1px solid var(--g-border);" class="pag-barra">
-      <span class="pag-tag">Episodios</span>
-      <button
-        class="pag-seta"
-        (click)="prevPage()"
-        [class.off]="currentPage() === 0"
-        title="Página anterior"
-        aria-label="Página anterior">
+      <span class="pag-tag">Semanas</span>
+      <a class="pag-seta"
+         [routerLink]="[]"
+         [queryParams]="paginaAnteriorQuery()"
+         (click)="prevPage()"
+         title="Semana anterior (botão do meio abre outra aba)"
+         aria-label="Semana anterior">
         &larr;
-      </button>
+      </a>
       <div class="pag-scroll" #pagScroll>
         @for (label of pageLabels; track label; let i = $index) {
-          <button
-            (click)="goToPage(i)"
-            class="filter-tab"
-            [attr.data-pag]="i"
-            [class.active]="currentPage() === i"
-            [class.inactive]="currentPage() !== i">
+          <a [routerLink]="[]"
+             [queryParams]="paginaQuery(i)"
+             (click)="goToPage(i)"
+             class="filter-tab"
+             [attr.data-pag]="i"
+             [class.active]="currentPage() === i"
+             [class.inactive]="currentPage() !== i"
+             [title]="label + ' (botão do meio abre outra aba)'">
             {{ label }}
-          </button>
+          </a>
         }
       </div>
-      <button
-        class="pag-seta"
-        (click)="nextPage()"
-        [class.off]="currentPage() >= totalPages() - 1"
-        title="Próxima página"
-        aria-label="Próxima página">
+      <a class="pag-seta"
+         [routerLink]="[]"
+         [queryParams]="paginaProximaQuery()"
+         (click)="nextPage()"
+         title="Próxima semana (botão do meio abre outra aba)"
+         aria-label="Próxima semana">
         &rarr;
-      </button>
+      </a>
     </div>
   }
 
   <!-- Floating Page Nav -->
   @if (totalPages() > 1) {
-    <button (click)="prevPage()" [disabled]="currentPage() === 0"
-      class="fixed left-2 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full flex items-center justify-center text-xl font-bold transition-all"
-      [style.opacity]="currentPage() === 0 ? 0.2 : 0.8"
-      [style.background]="currentPage() === 0 ? 'rgba(30,41,59,0.3)' : 'rgba(30,41,58,0.85)'"
-      [style.border]="'1px solid rgba(148,163,184,0.15)'"
-      [style.color]="'#e2e8f0'"
-      [style.pointerEvents]="currentPage() === 0 ? 'none' : 'auto'">
+    <a (click)="prevPage()"
+       [routerLink]="[]"
+       [queryParams]="paginaAnteriorQuery()"
+       class="fixed left-2 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full flex items-center justify-center text-xl font-bold transition-all"
+       style="opacity:.8; background:rgba(30,41,58,.85); border:1px solid rgba(148,163,184,.15); color:#e2e8f0; text-decoration:none">
       ‹
-    </button>
-    <button (click)="nextPage()" [disabled]="currentPage() >= totalPages() - 1"
-      class="fixed right-2 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full flex items-center justify-center text-xl font-bold transition-all"
-      [style.opacity]="currentPage() >= totalPages() - 1 ? 0.2 : 0.8"
-      [style.background]="currentPage() >= totalPages() - 1 ? 'rgba(30,41,59,0.3)' : 'rgba(30,41,58,0.85)'"
-      [style.border]="'1px solid rgba(148,163,184,0.15)'"
-      [style.color]="'#e2e8f0'"
-      [style.pointerEvents]="currentPage() >= totalPages() - 1 ? 'none' : 'auto'">
+    </a>
+    <a (click)="nextPage()"
+       [routerLink]="[]"
+       [queryParams]="paginaProximaQuery()"
+       class="fixed right-2 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full flex items-center justify-center text-xl font-bold transition-all"
+       style="opacity:.8; background:rgba(30,41,58,.85); border:1px solid rgba(148,163,184,.15); color:#e2e8f0; text-decoration:none">
       ›
-    </button>
+    </a>
   }
 
   <!-- Calendar -->

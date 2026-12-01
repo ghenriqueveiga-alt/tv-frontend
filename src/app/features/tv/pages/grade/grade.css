@@ -83,7 +83,7 @@
 /* O .tipo-btn pertence ao modal e mantém as cores fixas; a paginação, que é da
    grade, usa as variáveis do tema. */
 .filter-tab, .tipo-btn { padding: 6px 14px; border-radius: 99px; font-size: 12px; cursor: pointer; }
-.filter-tab { font-weight: 500; white-space: nowrap; border: 1px solid var(--g-border); background: var(--g-surface); color: var(--g-text-dim); }
+.filter-tab { font-weight: 500; white-space: nowrap; border: 1px solid var(--g-border); background: var(--g-surface); color: var(--g-text-dim); text-decoration: none; display: inline-block; }
 .tipo-btn { border: 1px solid #e2e8f0; background: #fff; }
 .filter-tab.active { background: var(--g-accent); color: #fff; border-color: var(--g-accent); }
 .filter-tab.inactive:hover { border-color: var(--g-text-muted); }
@@ -93,7 +93,7 @@
 .pag-tag { font-size: 10px; font-weight: 500; text-transform: uppercase; letter-spacing: .1em; color: var(--g-text-muted); margin-right: 4px; flex-shrink: 0; }
 .pag-scroll { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; overflow-x: auto; overflow-y: hidden; padding: 5px 0; scrollbar-width: thin; scrollbar-color: var(--g-border) transparent; scroll-behavior: smooth; }
 .pag-scroll::-webkit-scrollbar { height: 6px; }
-.pag-seta { flex: 0 0 auto; width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; border-radius: 999px; border: 1px solid var(--g-border); background: var(--g-accent); color: #fff; font-size: 15px; line-height: 1; cursor: pointer; box-shadow: 0 2px 6px rgba(15,23,42,.25); transition: background .15s ease, opacity .15s ease; }
+.pag-seta { flex: 0 0 auto; width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; border-radius: 999px; border: 1px solid var(--g-border); background: var(--g-accent); color: #fff; font-size: 15px; line-height: 1; cursor: pointer; box-shadow: 0 2px 6px rgba(15,23,42,.25); transition: background .15s ease, opacity .15s ease; text-decoration: none; }
 .pag-seta:hover { background: color-mix(in srgb, var(--g-accent) 80%, #000); }
 .pag-seta.off { opacity: .3; cursor: default; pointer-events: none; }
 

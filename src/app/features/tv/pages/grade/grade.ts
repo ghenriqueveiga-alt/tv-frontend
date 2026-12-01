@@ -1006,7 +1006,7 @@ export class Grade implements OnInit, OnDestroy {
         this.pendingPage = 0;
         this.pageLabels.length = 0;
         for (let p = 0; p < maxPages; p++) {
-          this.pageLabels.push(`Página ${p + 1}`);
+          this.pageLabels.push(`Semana ${p + 1}`);
         }
 
         this.computeBaseRemovedDias();
@@ -1047,8 +1047,23 @@ export class Grade implements OnInit, OnDestroy {
     this.carregarPropagandas();
   }
 
+  /** Query que identifica uma semana/página na URL. `null` remove o parâmetro
+   *  da primeira, mantendo a barra linkável (botão do meio abre outra aba). */
+  paginaQuery(pagina: number): Record<string, number | null> {
+    return { page: pagina > 0 ? pagina : null };
+  }
+
+  paginaAnteriorQuery(): Record<string, number | null> {
+    const total = this.totalPages();
+    return this.paginaQuery((this.currentPage() - 1 + total) % total);
+  }
+
+  paginaProximaQuery(): Record<string, number | null> {
+    return this.paginaQuery((this.currentPage() + 1) % this.totalPages());
+  }
+
   nextPage(): void {
-    // Dá a volta no último episódio: ficar preso na última página (ex.: 118)
+    // Dá a volta no último episódio: ficar preso na última semana (ex.: 118)
     // impedia qualquer mudança pelo botão → a grade parecia travada.
     this.goToPage((this.currentPage() + 1) % this.totalPages());
   }
@@ -2101,7 +2116,7 @@ export class Grade implements OnInit, OnDestroy {
     const ctx: PropagandaContexto = {
       intervalo: false,
       titulo: posicao === 'TO' ? 'Livre topo' : 'Livre base',
-      subtitulo: `${bloco.aPrograma?.aNome ?? ''} · ${dia} · ${horario} · Página ${this.currentPage() + 1}`,
+      subtitulo: `${bloco.aPrograma?.aNome ?? ''} · ${dia} · ${horario} · Semana ${this.currentPage() + 1}`,
       lados: [{ lado: 'C', blocoId: bloco.aId, posicao, capacidade: seg }],
       pagina: this.currentPage(),
       aoAlterar: () => this.carregarPropagandas(),
@@ -2122,7 +2137,7 @@ export class Grade implements OnInit, OnDestroy {
     const ctx: PropagandaContexto = {
       intervalo: true,
       titulo: 'Intervalo livre',
-      subtitulo: `${nomes} · ${dia} · ${gap.horario} – ${prox} · Página ${this.currentPage() + 1}`,
+      subtitulo: `${nomes} · ${dia} · ${gap.horario} – ${prox} · Semana ${this.currentPage() + 1}`,
       lados: [
         { lado: 'C', blocoId: gap.cima.bloco.aId, posicao: 'BA', capacidade: gap.cima.seg },
         { lado: 'B', blocoId: gap.baixo.bloco.aId, posicao: 'TO', capacidade: gap.baixo.seg },
