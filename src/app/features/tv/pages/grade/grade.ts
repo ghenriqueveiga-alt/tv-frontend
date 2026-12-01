@@ -458,9 +458,6 @@ export class Grade implements OnInit, OnDestroy {
   novaPagina = 1;
   novoDiaIdx = 0;
   novoHorario = '';
-  /** Topo da faixa do episódio dentro da linha do tempo (mesmo valor usado
-   *  por nowMinuteFraction quando a linha está posicionada à mão). */
-  readonly topLinhaCriada = 20.6;
   readonly temaId = this.temaSvc.temaId;
   readonly temaCustom = this.temaSvc.temaCustom;
   readonly tema = this.temaSvc.tema;
@@ -2181,6 +2178,16 @@ export class Grade implements OnInit, OnDestroy {
 
   readonly nowLineOverride = signal<string | null>(null);
 
+  /**
+   * A linha vermelha padrão do "agora" só existe quando nenhuma linha criada
+   * está no comando. Com uma linha criada ativa, desenhá-la no começo do
+   * episódio (0.206) criava duas linhas no mesmo bloco: a padrão, que o player
+   * seguia, e a da linha criada, que estava mais à frente. A linha criada passa
+   * a ser a única referência visual e de reprodução.
+   */
+  readonly mostrarLinhaPadrao = computed(() =>
+    this.nowLineOverride() === null && this.linhaService.ativaId() === null);
+
   linhaParaInicio(): void {
     this.nowLineOverride.set('00:00');
     this.linhaService.definir('00:00', this.currentPage(), 0);
@@ -2342,6 +2349,23 @@ export class Grade implements OnInit, OnDestroy {
   readonly nowDaySlot = computed(() => this.linhaService.diaIdx() ?? this.nowDayIndex);
 
   readonly nowMinuteFraction = computed(() => {
+    // Linha posicionada à mão (clique no horário ou no dia da semana, ou slot
+    // vindo do serviço) abre no começo do EPISÓDIO — topo da faixa visual —
+    // e não no topo do bloco (que seria o início do tempo livre).
+    if (this.nowLineOverride() || this.linhaService.slot()) return 0.206;
+
+    const now = this.currentTime();
+    const slotStr = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes() < 30 ? '00' : '30'}`;
+    const elapsedSlotMin = now.getMinutes() % 30 + now.getSeconds() / 60;
+    const { diaIdx } = this.agoraEMSlot();
+    return this.fracaoNoSlot(slotStr, diaIdx, elapsedSlotMin);
+  });
+
+  /** Fração vertical (0..1) da linha dentro de uma fileira de 30 min. Usa as
+   *  três faixas visuais [livre topo] -> [episódio] -> [livre base] e os
+   *  minutos decorridos desde o início do bloco (:00/:30) — a mesma conta da
+   *  linha padrão. */
+  private fracaoNoSlot(slotStr: string, diaIdx: number, elapsedSlotMin: number): number {
     // Alturas medidas no layout (grid row 136px): top livre 0.052-0.162,
     // episódio 0.206-0.794, livre base 0.794-0.949. Mantém fator visual fixo
     // (as faixas vão das bordas do card, sem salto entre episódio e livre base).
@@ -2349,31 +2373,22 @@ export class Grade implements OnInit, OnDestroy {
     const EP_T = 0.206, EP_H = 0.588;
     const BOT_T = 0.794, BOT_H = 0.155;
 
-    // Linha posicionada à mão (clique no horário ou no dia da semana, ou slot
-    // vindo do serviço) abre no começo do EPISÓDIO — topo da faixa visual —
-    // e não no topo do bloco (que seria o início do tempo livre).
-    if (this.nowLineOverride() || this.linhaService.slot()) return EP_T;
-
-    const now = this.currentTime();
-    const linear = (now.getMinutes() % 30 + now.getSeconds() / 60) / 30;
-    const bloco = this.getBlocoAtual();
+    const linear = elapsedSlotMin / 30;
+    const diaNome = this.dias[diaIdx];
+    if (!diaNome) return linear;
+    const blocos = this.blocosFor(diaNome, slotStr);
+    const bloco = blocos.length > 0 ? blocos[0] : null;
     if (!bloco) return linear;
 
-    const { diaIdx } = this.agoraEMSlot();
-    const diaNome = this.dias[diaIdx];
     const ep = this.getEpisodio(bloco, diaNome);
     if (!ep || !ep.aDuracao) return linear;
 
     const epSec = this.duracaoPacoteSec(bloco, diaNome);
     if (epSec <= 0) return linear;
 
-    // Linha percorre as três faixas visuais da fileira ATUAL (slot de 30 min):
+    // Linha percorre as três faixas visuais da fileira (slot de 30 min):
     // [LIVRE topo] -> [episódio] -> [LIVRE base]. Cada faixa tem altura fixa
     // no layout e a velocidade é tempo/altura, logo livre curto = mais rápido.
-    const slotStr = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes() < 30 ? '00' : '30'}`;
-    const slotStartMin = (now.getHours() * 60 + (now.getMinutes() < 30 ? 0 : 30));
-    const elapsedSlotMin = now.getMinutes() % 30 + now.getSeconds() / 60;
-
     const isMulti = this.isMultiBloco(bloco, diaNome);
     let topFreeMin = 0, episodeSliceMin = 0, bottomFreeMin = 0;
     if (isMulti) {
@@ -2419,7 +2434,16 @@ export class Grade implements OnInit, OnDestroy {
     }
     // Fora das faixas (ex.: livre 0) cai no fim do episódio.
     return Math.min(EP_T + EP_H, 0.99);
-  });
+  }
+
+  /** Posição vertical da linha criada: usa a fase do relógio (minutos desde o
+   *  início do bloco atual) aplicada à própria fileira/página dela. Assim, aos
+   *  :15 a linha de 20:00 fica em 20:15 e continua andando como a padrão. */
+  fracaoLinhaCriada(linha: LinhaItem): number {
+    const now = this.currentTime();
+    const elapsedSlotMin = now.getMinutes() % 30 + now.getSeconds() / 60;
+    return this.fracaoNoSlot(linha.slot ?? '00:00', linha.diaIdx ?? 0, elapsedSlotMin);
+  }
 
   private agoraEMSlot(): { diaIdx: number; horarioIdx: number; slotIdx: number } {
     const now = this.currentTime();
@@ -2453,18 +2477,6 @@ export class Grade implements OnInit, OnDestroy {
     const maxPossible = 30 * 60;
     const ratio = Math.min(livreSec / maxPossible, 1);
     return 0.5 + (1 - ratio) * 1.5;
-  }
-
-  private getBlocoAtual(): BlocoOutput | null {
-    const now = this.currentTime();
-    const slotAtual = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes() < 30 ? '00' : '30'}`;
-    const { diaIdx, horarioIdx } = this.agoraEMSlot();
-    // Sem o slot atual na grade (ou fallback para a fileira errada),
-    // não há bloco de referência: fração linear.
-    if (horarioIdx < 0 || this.horarios[horarioIdx] !== slotAtual) return null;
-    const diaNome = this.dias[diaIdx];
-    const blocos = this.blocosFor(diaNome, slotAtual);
-    return blocos.length > 0 ? blocos[0] : null;
   }
 
   private getElapsedMinFromBlocoStart(now: Date, bloco: BlocoOutput): number {

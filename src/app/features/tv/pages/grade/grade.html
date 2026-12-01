@@ -424,7 +424,7 @@
               </div>
             }
 <div class="now-line"
-     [style.display]="nowTimeSlot() === horario ? '' : 'none'"
+     [style.display]="mostrarLinhaPadrao() && nowTimeSlot() === horario ? '' : 'none'"
      [style.left]="'calc(110px + 13.38px + ' + nowDaySlot() + ' * ((100% - 110px - 48px) / 7 + 8px))'"
      [style.width]="'calc((100% - 110px - 48px) / 7 - 18.38px)'"
      [style.top]="nowMinuteFraction() * 100 + '%'"></div>
@@ -437,7 +437,7 @@
     <div class="linha-criada"
          [style.left]="'calc(110px + 13.38px + ' + linha.diaIdx + ' * ((100% - 110px - 48px) / 7 + 8px))'"
          [style.width]="'calc((100% - 110px - 48px) / 7 - 18.38px)'"
-         [style.top]="topLinhaCriada + '%'">
+         [style.top]="fracaoLinhaCriada(linha) * 100 + '%'">
       <span class="linha-barra" [style.background]="linha.cor"></span>
       <button type="button" class="linha-chip" (click)="assistirLinha(linha)"
               [title]="'Abrir o ao-vivo: ' + linha.nome">▶ {{ linha.nome }}</button>

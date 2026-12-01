@@ -963,23 +963,14 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
     const multiSlotOffset = slotIdx > 0 ? slotIdx * 30 * 60 : 0;
     const elapsedFromFirst = currentTotalSeconds - (blocoTotalSeconds - multiSlotOffset);
     let seekBase: number;
-    if (this.linhaService.slot()) {
-      // Player obedece a posição da linha vermelha dentro do slot de 30 min.
-      // Se a linha está em 20:15, o vídeo começa aos 15 min; se está em 20:00,
-      // começa aos 0 min. Antes o player sempre entrava no 0:00 do episódio,
-      // ignorando onde a linha estava marcada na grade.
-      const [oh, om] = this.linhaService.slot()!.split(':').map(Number);
-      const slotMinutes = (om < 30) ? 0 : 30;
-      const slotIdx2 = (oh * 60 + slotMinutes) / 30 - (bh * 60 + bm) / 30;
-      seekBase = slotIdx2 * 30 * 60 + (om % 30) * 60 + multiSlotOffset;
-    } else if (overrideSlot && overrideSlot !== blocoStart) {
-      const [oh, om] = overrideSlot.split(':').map(Number);
-      const overrideSeconds = oh * 3600 + om * 60;
-      const slotMinutes = (om < 30) ? 0 : 30;
-      const slotIdx2 = (oh * 60 + slotMinutes) / 30 - (bh * 60 + bm) / 30;
-      seekBase = slotIdx2 * 30 * 60 + (om % 30) * 60 + multiSlotOffset;
-    } else if (overrideSlot) {
-      seekBase = multiSlotOffset;
+    if (overrideSlot) {
+      // A linha criada ANDA com a grade: a posição dela dentro da fileira é a
+      // fase do relógio (minutos desde :00/:30), a mesma usada por
+      // `fracaoLinhaCriada`. Antes o player pegava o minuto do SLOT — ou zero —
+      // e jogava a linha para o começo do bloco. Mantemos a fase do "agora" e
+      // só somamos o deslocamento quando o slot da linha é um bloco posterior
+      // coberto por um episódio multi-bloco.
+      seekBase = this.posicaoLinhaNoBloco(overrideSlot, blocoStart) + multiSlotOffset;
     } else {
       seekBase = elapsedFromFirst;
     }
@@ -1122,6 +1113,24 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
     return 0;
   }
 
+  /** Fase da linha dentro de uma fileira de 30 min. É exatamente o valor que
+   *  a grade usa em `fracaoLinhaCriada` (`currentTime`), então o vídeo começa
+   *  no mesmo ponto em que a linha está desenhada. */
+  private faseLinhaSegundos(): number {
+    const now = this.currentTime();
+    return (now.getMinutes() % 30) * 60 + now.getSeconds();
+  }
+
+  /** Segundos entre o início do bloco e a posição atual da linha criada.
+   *  `slotDaLinha` é o horário da linha na grade; quando ele cai num bloco
+   *  posterior coberto por um episódio longo, somamos esse deslocamento. */
+  private posicaoLinhaNoBloco(slotDaLinha: string, blocoStart: string): number {
+    const [oh, om] = slotDaLinha.split(':').map(Number);
+    const [bh, bm] = blocoStart.split(':').map(Number);
+    const deslocamento = Math.max(0, (oh * 60 + om) - (bh * 60 + bm)) * 60;
+    return deslocamento + this.faseLinhaSegundos();
+  }
+
   /** Segundos desde o início do bloco (mesmas fontes do seek), SEM offset de
    *  multibloco: um bloco multiepisódio cabe sempre num único slot de 30 min. */
   private seekBaseBloco(bloco: BlocoOutput): number {
@@ -1130,13 +1139,7 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
     const [bh, bm] = blocoStart.split(':').map(Number);
     const blocoTotalSeconds = bh * 3600 + bm * 60;
     const overrideSlot = this.linhaService.slot();
-    if (overrideSlot && overrideSlot !== blocoStart) {
-      const [oh, om] = overrideSlot.split(':').map(Number);
-      const slotMinutes = om < 30 ? 0 : 30;
-      const slotIdx2 = (oh * 60 + slotMinutes) / 30 - (bh * 60 + bm) / 30;
-      return slotIdx2 * 30 * 60 + (om % 30) * 60;
-    }
-    if (overrideSlot) return this.linhaService.segundosDentroBloco();
+    if (overrideSlot) return this.posicaoLinhaNoBloco(overrideSlot, blocoStart);
     return now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds() - blocoTotalSeconds;
   }
 
