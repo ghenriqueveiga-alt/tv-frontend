@@ -60,6 +60,12 @@ export class LinhaVermelhaService implements OnDestroy {
 
   private _pollTimer: any;
   private _lastServerState: string = '';
+  /** Lápides realmente criadas nesta sessão. O `removidas` salvo no
+   *  localStorage não pode apagar linhas que o servidor ainda mantém: ele é
+   *  só um cache e pode estar desatualizado numa aba/dispositivo novo. */
+  private readonly _remocoesPendentes = new Set<string>();
+  private readonly _readicoesPendentes = new Set<string>();
+  private _removidasServidor: string[] = [];
   private _http: HttpClient | null = null;
   /** Janela curta em que a página escolhida na grade não pode ser sobrescrita
    *  por um estado antigo que ainda estava em voo no polling. */
@@ -122,6 +128,15 @@ export class LinhaVermelhaService implements OnDestroy {
     return value.filter((id: any) => typeof id === 'string').map(String).slice(-50);
   }
 
+  /** Server tombstones + remoções feitas agora; nunca o cache local antigo.
+   *  Uma linha recriada nesta sessão volta a valer, mesmo se o servidor ainda
+   *  tiver a lápide antiga — a nova lista é publicada logo em seguida. */
+  private _removidasComPendentes(): string[] {
+    const servidor = this._removidasServidor.filter(id => !this._readicoesPendentes.has(id));
+    const locais = Array.from(this._remocoesPendentes).filter(id => !this._readicoesPendentes.has(id));
+    return Array.from(new Set([...servidor, ...locais])).slice(-50);
+  }
+
   private _novoId(): string {
     return `linha-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
   }
@@ -172,8 +187,10 @@ export class LinhaVermelhaService implements OnDestroy {
         this.pagina.set(preservarPaginaLocal ? this.pagina() : paginaRemota);
         this.diaIdx.set(state.diaIdx ?? null);
         this.desde.set(state.desde ?? 0);
-        this.removidas.set(this._normalizarRemovidas(state.removidas));
-        this.linhas.set(this._normalizarLinhas(state.linhas).filter(l => !this.removidas().includes(l.id)));
+        this._removidasServidor = this._normalizarRemovidas(state.removidas);
+        const removidas = this._removidasComPendentes();
+        this.removidas.set(removidas);
+        this.linhas.set(this._normalizarLinhas(state.linhas).filter(l => !removidas.includes(l.id)));
         this.ativaId.set(state.ativaId ?? null);
 
         if (localChanged) {
@@ -195,16 +212,25 @@ export class LinhaVermelhaService implements OnDestroy {
     if (!this._http) return;
     const http = this._http;
     const local = this._estado();
+    const pendentes = Array.from(this._remocoesPendentes);
+    const readicoes = Array.from(this._readicoesPendentes);
 
     const enviar = (estado: LinhaState): void => {
       this._lastServerState = JSON.stringify(estado);
-      http.post(this.apiUrl, estado).subscribe({ next: () => { }, error: () => { } });
+      http.post(this.apiUrl, estado).subscribe({
+        next: () => {
+          // Libera só o que realmente chegou ao servidor neste envio.
+          pendentes.forEach(id => this._remocoesPendentes.delete(id));
+          readicoes.forEach(id => this._readicoesPendentes.delete(id));
+        },
+        error: () => { },
+      });
     };
 
     // Troca de página é local e imediata: publica direto, sem o GET/merge que
     // podia devolver um estado mais antigo e reapagar a página escolhida.
     if (forcar) {
-      enviar(local);
+      enviar({ ...local, removidas: this._removidasComPendentes() });
       return;
     }
 
@@ -212,10 +238,8 @@ export class LinhaVermelhaService implements OnDestroy {
     // das linhas serem criadas não pode apagar a lista ao publicar seu estado.
     http.get<LinhaState>(this.apiUrl).subscribe({
       next: (remoto) => {
-        const excluidas = new Set([
-          ...this._normalizarRemovidas(remoto.removidas),
-          ...(local.removidas ?? []),
-        ]);
+        this._removidasServidor = this._normalizarRemovidas(remoto.removidas);
+        const excluidas = new Set(this._removidasComPendentes());
         const mapa = new Map<string, LinhaItem>();
         for (const l of this._normalizarLinhas(remoto.linhas)) {
           if (!excluidas.has(l.id)) mapa.set(l.id, l);
@@ -231,7 +255,7 @@ export class LinhaVermelhaService implements OnDestroy {
         this.removidas.set(removidas);
         enviar({ ...local, linhas, removidas });
       },
-      error: () => enviar(local),
+      error: () => enviar({ ...local, removidas: this._removidasComPendentes() }),
     });
   }
 
@@ -259,6 +283,9 @@ export class LinhaVermelhaService implements OnDestroy {
     if (this.removidas().includes(id)) {
       this.removidas.set(this.removidas().filter(x => x !== id));
     }
+    // Recriar uma linha remove a lápide mesmo que ela ainda exista no servidor.
+    this._remocoesPendentes.delete(id);
+    this._readicoesPendentes.add(id);
     this._pushServerState();
     return linha;
   }
@@ -306,6 +333,8 @@ export class LinhaVermelhaService implements OnDestroy {
 
   removerLinha(id: string): void {
     this.linhas.set(this.linhas().filter(l => l.id !== id));
+    this._readicoesPendentes.delete(id);
+    this._remocoesPendentes.add(id);
     if (!this.removidas().includes(id)) {
       this.removidas.set([...this.removidas(), id].slice(-50));
     }
@@ -359,6 +388,8 @@ export class LinhaVermelhaService implements OnDestroy {
     // a desfaz. As linhas criadas pelo gerador permanecem salvas.
     if (this.linhas().some(l => l.id === 'linha-manual')) {
       this.linhas.set(this.linhas().filter(l => l.id !== 'linha-manual'));
+      this._readicoesPendentes.delete('linha-manual');
+      this._remocoesPendentes.add('linha-manual');
       if (!this.removidas().includes('linha-manual')) {
         this.removidas.set([...this.removidas(), 'linha-manual']);
       }

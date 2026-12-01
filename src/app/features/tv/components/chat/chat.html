@@ -21,8 +21,8 @@
       @if (auth.isAdmin()) {
         <button type="button" class="chat-banidos-abrir" title="Banir ou desbanir contas do chat"
                 aria-label="Banir ou desbanir contas do chat" (click)="abrirBanimentos()">Banidos</button>
-        <button type="button" class="chat-limpar" title="Limpar todas as mensagens"
-                aria-label="Limpar todas as mensagens" [disabled]="chat.limpando()"
+        <button type="button" class="chat-limpar" title="Limpar as mensagens desta sala"
+                aria-label="Limpar as mensagens desta sala" [disabled]="chat.limpando()"
                 (click)="limpar()">Limpar</button>
       }
       @if (auth.isAuthenticated()) {
