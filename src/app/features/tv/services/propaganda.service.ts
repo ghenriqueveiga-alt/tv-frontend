@@ -142,22 +142,17 @@ export class PropagandaService {
   }
 
   /**
-   * Pub/sub (SSE): emite quando a grade criar/editar/remover propaganda.
-   * `conectado` segue o estado do canal (o EventSource reconecta sozinho);
-   * nunca completa nem erra — quem assina decide o que fazer com a queda.
+   * Avisos de que a grade criou/editou/removeu propaganda. Polling lento em
+   * vez de SSE: o player já rebusca a lista a cada 3s durante o intervalo;
+   * este canal só antecipa a rebusca quando a janela está aberta. Evita mais
+   * uma conexão permanente por aba (limite de 6 do HTTP/1.1).
    */
   atualizacoes(): Observable<PropagandaSseEvento> {
     return new Observable<PropagandaSseEvento>(observer => {
-      let es: EventSource | null = null;
-      try {
-        es = new EventSource(`${this.baseUrl}/events`);
-        es.onopen = () => observer.next({ conectado: true, mudou: false });
-        es.addEventListener('atualizado', () => observer.next({ conectado: true, mudou: true }));
-        es.onerror = () => observer.next({ conectado: false, mudou: false });
-      } catch {
-        observer.next({ conectado: false, mudou: false });
-      }
-      return () => es?.close();
+      observer.next({ conectado: true, mudou: false });
+      const timer = setInterval(
+        () => observer.next({ conectado: true, mudou: true }), 60000);
+      return () => clearInterval(timer);
     });
   }
 }

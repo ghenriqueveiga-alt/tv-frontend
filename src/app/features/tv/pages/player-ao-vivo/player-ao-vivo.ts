@@ -792,9 +792,8 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
     if (this.coarsePointer) this.dismissed.set(true);
     this.loadBlocos();
 
-    // Pub/sub: a grade avisa quando criar/editar/remover propaganda. O SSE só
-    // ACELERA a rebusca (adForce); tickPropaganda continua rebuscando sozinho
-    // para quando o evento não chegar (conexão zumbi, aba suspensa, proxy).
+    // Avisos de propaganda via polling lento: só ACELERAM a rebusca (adForce);
+    // tickPropaganda continua rebuscando sozinho a cada 3s com a janela aberta.
     this.sseSub = this.propagandaService.atualizacoes().subscribe(evt => {
       if (evt.mudou && this.freeGapActive) {
         this.adForce = true;

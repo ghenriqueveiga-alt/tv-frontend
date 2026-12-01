@@ -16,9 +16,14 @@ const PADRAO: PlayerQualityConfig = { aCodigo: 'alto', aAltura: null, aBitrate: 
 const CODIGOS: PlayerQualityCode[] = ['baixo', 'medio', 'alto'];
 
 /**
- * Qualidade global do player. Leitura e SSE são públicos; a escrita é
- * admin-only no backend. `versao` muda sempre que a configuração chega, para
- * os players remontarem a URL do vídeo em tempo real.
+ * Qualidade global do player. Leitura é pública; a escrita é admin-only no
+ * backend. `versao` muda sempre que a configuração chega, para os players
+ * remontarem a URL do vídeo.
+ *
+ * Polling em vez de SSE: com 2+ abas do player as conexões SSE permanentes
+ * esgotavam o limite de 6 conexões HTTP/1.1 por origem do navegador e as
+ * páginas novas ficavam presas em "Sintonizando...". Uma mudança de
+ * qualidade pode levar até 1 minuto para propagar — suficiente.
  */
 @Injectable({ providedIn: 'root' })
 export class PlayerQualityService implements OnDestroy {
@@ -31,20 +36,20 @@ export class PlayerQualityService implements OnDestroy {
   readonly versao = signal(0);
   readonly erro = signal('');
 
-  private es: EventSource | null = null;
+  private timer: ReturnType<typeof setInterval> | null = null;
   private iniciado = false;
-  private primeiraAbertura = true;
+  private static readonly POLL_MS = 60000;
 
   iniciar(): void {
-    if (this.iniciado || typeof EventSource === 'undefined') return;
+    if (this.iniciado) return;
     this.iniciado = true;
     this.carregar();
-    this.conectar();
+    this.timer = setInterval(() => this.carregar(), PlayerQualityService.POLL_MS);
   }
 
   ngOnDestroy(): void {
-    this.es?.close();
-    this.es = null;
+    if (this.timer) clearInterval(this.timer);
+    this.timer = null;
   }
 
   /** Chamado só pelo seletor administrativo; o backend volta a validar o role. */
@@ -62,21 +67,6 @@ export class PlayerQualityService implements OnDestroy {
     this.http.get<PlayerQualityConfig>(this.baseUrl).subscribe({
       next: (res) => this.aplicar(res),
       error: () => { },
-    });
-  }
-
-  private conectar(): void {
-    this.es = new EventSource(`${this.baseUrl}/events`);
-    this.es.onopen = () => {
-      // Reconexão pode ter perdido uma mudança: o GET é barato e idempotente.
-      if (!this.primeiraAbertura) this.carregar();
-      this.primeiraAbertura = false;
-    };
-    this.es.addEventListener('qualidade', (ev) => {
-      try {
-        const config = JSON.parse((ev as MessageEvent<string>).data) as PlayerQualityConfig;
-        this.aplicar(config);
-      } catch { /* evento malformado: ignora */ }
     });
   }
 

@@ -1,6 +1,7 @@
 import { Injectable, OnDestroy, inject, signal } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { environment } from '../../../../environments/environment';
+import { AuthService } from '../../../core/services/auth.service';
 
 export interface ChatMensagem {
   aId: number;
@@ -69,11 +70,18 @@ const AVISO_LIMPEZA_MS = 1500;
 export type FaseLimpeza = 'normal' | 'saindo' | 'aviso' | 'saindo-aviso';
 
 /**
- * Chat ao vivo: histórico no banco (GET) + mensagens novas por SSE.
+ * Chat ao vivo: histórico no banco via GET, reconsultado por polling curto.
  * É singleton (providedIn root): as duas instâncias visuais do player —
- * desktop e celular — compartilham a mesma conexão e a mesma lista da sala
- * atual. Cada linha vermelha tem uma sala própria; trocar de linha reconecta
- * o SSE e troca o histórico, sem misturar mensagens.
+ * desktop e celular — compartilham a mesma lista da sala atual. Cada linha
+ * vermelha tem uma sala própria; trocar de linha troca o histórico, sem
+ * misturar mensagens.
+ *
+ * Usa polling em vez de SSE de propósito: cada aba do player abria uma
+ * conexão SSE permanente e o navegador limita ~6 conexões HTTP/1.1 por
+ * origem. Com 2 abas abertas o pool esgotava e os requests de carregamento
+ * ficavam pendentes para sempre ("Sintonizando..."). GETs curtos não ocupam
+ * conexão e permitem quantas abas o usuário quiser.
+ *
  * O apelido enviado vem da conta logada (JWT); o usuário pode personalizar
  * esse nome, mas nunca escolhe o nome de outra pessoa.
  */
@@ -81,6 +89,7 @@ export type FaseLimpeza = 'normal' | 'saindo' | 'aviso' | 'saindo-aviso';
 export class ChatService implements OnDestroy {
 
   private readonly http = inject(HttpClient);
+  private readonly auth = inject(AuthService);
   private readonly baseUrl = environment.API_URL + '/api/v1/chat';
 
   /** Sala atual do chat: `geral` ou o id da linha vermelha aberta. */
@@ -108,9 +117,11 @@ export class ChatService implements OnDestroy {
   readonly banindoMensagemId = signal<number | null>(null);
   readonly erroBanimentos = signal('');
 
-  private es: EventSource | null = null;
+  private pollTimer: ReturnType<typeof setInterval> | null = null;
   private iniciado = false;
-  private primeiraAbertura = true;
+  /** Cada tick rebusca o histórico; a cada N ticks atualiza status/banimentos. */
+  private pollTick = 0;
+  private static readonly POLL_MS = 2500;
   /** Mensagens com data igual ou anterior a esta foram limpas no servidor. */
   private limpoEm = 0;
   private apelidoCarregado = false;
@@ -126,14 +137,12 @@ export class ChatService implements OnDestroy {
   /** Chamado pelo componente ao entrar na página (ou trocar de linha).
    *  Idempotente na mesma sala; reconecta e troca o histórico ao mudar. */
   iniciar(sala: string = CHAT_SALA_GERAL): void {
-    if (typeof EventSource === 'undefined') return;
     const novaSala = this.normalizarSala(sala);
     if (this.iniciado && this.sala() === novaSala) return;
 
     if (this.iniciado) this.desconectar();
     this.sala.set(novaSala);
     this.iniciado = true;
-    this.primeiraAbertura = true;
     this.mensagens.set([]);
     this.limpoEm = 0;
     this.mensagensPendentes = [];
@@ -144,10 +153,10 @@ export class ChatService implements OnDestroy {
     this.conectar();
   }
 
-  /** Fecha o SSE da sala atual (também usado no destroy do singleton). */
+  /** Para o polling da sala atual (também usado no destroy do singleton). */
   private desconectar(): void {
-    this.es?.close();
-    this.es = null;
+    if (this.pollTimer) clearInterval(this.pollTimer);
+    this.pollTimer = null;
     this.iniciado = false;
     this.conectado.set(false);
   }
@@ -423,60 +432,45 @@ export class ChatService implements OnDestroy {
     });
   }
 
-  private carregarHistorico(): void {
+  /**
+   * Busca o histórico da sala. Com `detectarLimpeza`, uma lista vazia vinda
+   * do servidor (enquanto ainda mostramos mensagens) significa que um admin
+   * limpou o chat — dispara a mesma animação que o antigo evento SSE.
+   */
+  private carregarHistorico(detectarLimpeza = false): void {
     const sala = this.sala();
     this.http.get<ChatHistorico>(this.baseUrl,
       { params: { limite: '100', sala } }).subscribe({
       next: (res) => {
         // Requisição antiga pode voltar depois da troca de sala.
         if (sala !== this.sala()) return;
-        this.adicionar(res?.aMensagens ?? []);
+        const lista = res?.aMensagens ?? [];
+        this.adicionar(lista);
+        if (detectarLimpeza && lista.length === 0
+          && this.faseLimpeza() === 'normal' && this.mensagens().length > 0) {
+          this.aplicarLimpeza(Date.now());
+        }
       },
       error: () => { },
     });
   }
 
+  /** Inicia o polling curto da sala atual (substitui o antigo SSE). */
   private conectar(): void {
-    const sala = this.sala();
-    this.es = new EventSource(`${this.baseUrl}/events?sala=${encodeURIComponent(sala)}`);
-    this.es.onopen = () => {
-      this.conectado.set(true);
-      // Reconexão pode ter perdido mensagens: o histórico é idempotente.
-      if (!this.primeiraAbertura) this.carregarHistorico();
-      this.primeiraAbertura = false;
-    };
-    this.es.onerror = () => this.conectado.set(false);
-    this.es.addEventListener('conectado', () => this.conectado.set(true));
-    this.es.addEventListener('mensagem', (ev) => {
-      try {
-        const msg = JSON.parse((ev as MessageEvent<string>).data) as ChatMensagem;
-        this.adicionar([msg]);
-      } catch { /* evento malformado: ignora */ }
-    });
-    this.es.addEventListener('mensagem-atualizada', (ev) => {
-      try {
-        const msg = JSON.parse((ev as MessageEvent<string>).data) as ChatMensagem;
-        this.adicionar([msg]);
-      } catch { /* evento malformado: ignora */ }
-    });
-    this.es.addEventListener('mensagens-atualizadas', (ev) => {
-      try {
-        const atualizadas = JSON.parse((ev as MessageEvent<string>).data) as ChatHistorico;
-        this.adicionar(atualizadas?.aMensagens ?? []);
-      } catch { /* evento malformado: ignora */ }
-    });
-    this.es.addEventListener('chat-limpo', (ev) => {
-      try {
-        const limpeza = JSON.parse((ev as MessageEvent<string>).data) as ChatLimpeza;
-        if (limpeza.aSala && limpeza.aSala !== this.sala()) return;
-        this.aplicarLimpeza(limpeza.aLimpoEm);
-      } catch { /* evento malformado: ignora */ }
-    });
-    this.es.addEventListener('chat-banimento', () => {
-      // Cada cliente recarrega seu status; o painel do admin recarrega a lista.
+    this.conectado.set(true);
+    this.pollTick = 0;
+    this.pollTimer = setInterval(() => this.sincronizar(), ChatService.POLL_MS);
+  }
+
+  private sincronizar(): void {
+    this.carregarHistorico(true);
+    this.pollTick++;
+    // A cada ~30s: status de banimento (a conta pode ter sido banida) e, para
+    // admin, a lista de banidos. Sem SSE, ninguém avisa "na hora".
+    if (this.pollTick % 12 === 0) {
       this.carregarStatus(true);
-      this.carregarBanimentos(true);
-    });
+      if (this.auth.isAdmin()) this.carregarBanimentos(true);
+    }
   }
 
   /**
