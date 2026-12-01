@@ -712,26 +712,35 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
 
     // Subscreve mudanças de parâmetro da rota para atualizar idSala
     // quando o usuário clicar em outra linha (componente reutilizado pelo Angular).
-    this.route.paramMap.subscribe((paramMap) => {
-      const newId = paramMap.get('id') ?? this.rotaQuery.get('linha');
-      if (newId !== this.idSala) {
-        this.idSala = newId;
-        // Quando a sala muda, recriar a linha no catálogo se necessário
-        if (newId) {
-          this.linhaService.ativarSala(newId);
-          if (!this.linhaService.linhas().some(l => l.id === newId)) {
-            const f = this.rotaLinhaFallback!;
-            this.linhaService.adicionarLinha({
-              id: f.id,
-              nome: f.nome,
-              slot: f.slot,
-              pagina: f.pagina,
-              diaIdx: f.diaIdx,
-              cor: f.cor || undefined,
-            });
-          }
-        }
+    this.paramSub = this.route.paramMap.subscribe((paramMap) => {
+      const q = this.route.snapshot.queryParamMap;
+      const newId = paramMap.get('id') ?? q.get('linha');
+      if (newId === this.idSala) return;
+      this.idSala = newId;
+      if (!newId) return;
+      // Nova sala: garante a linha no catálogo e recalcula tudo para a página
+      // dela. Sem isso, o player poderia continuar no episódio/bloco anterior.
+      this.linhaService.ativarSala(newId);
+      if (!this.linhaService.linhas().some(l => l.id === newId)) {
+        this.linhaService.adicionarLinha({
+          id: newId,
+          nome: 'LINHA',
+          slot: q.get('slot'),
+          pagina: Math.max(
+            0,
+            parseInt(q.get('pagina') ?? paramMap.get('pagina') ?? '0', 10) || 0,
+          ),
+          diaIdx: q.get('dia') !== null && q.get('dia') !== '' ? Number(q.get('dia')) : null,
+          cor: q.get('cor') ?? undefined,
+        });
       }
+      this._lastPagina = -1;
+      this._ultimaAssinaturaSala = '';
+      if (this.allEpisodiosMap.size > 0) this.computeSlipCascade(this.paginaAlvo());
+      this.adWindow.set(null);
+      this.adLados = null;
+      this.adForce = true;
+      this.updateCurrentBloco();
     });
     const seekParam = this.route.snapshot.queryParamMap.get('seek');
     if (seekParam) {

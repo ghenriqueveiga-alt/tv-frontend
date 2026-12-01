@@ -112,30 +112,19 @@ export class LinhaVermelhaService implements OnDestroy {
   }
 
   private _estado(): LinhaState {
-    const isolada = this._salaAtual !== null;
-    if (isolada) {
-      // Deriva slot/página/dia/ativaId da linha correspondente no catálogo compartilhado.
-      // Isso garante que cada sala isolada leia o seu próprio LinhaItem, e não o
-      // estado global contaminado pelo polling de outras abas.
-      const linha = this.linhas().find(l => l.id === this._salaAtual);
-      return {
-        slot: linha?.slot ?? null,
-        pagina: linha?.pagina ?? 0,
-        diaIdx: linha?.diaIdx ?? null,
-        desde: linha?.desde ?? 0,
-        linhas: this.linhas(),
-        ativaId: this._salaAtual ?? null,
-        removidas: this.removidas(),
-      };
-    }
+    // Numa sala isolada o player/chat NÃO usam estes campos globais (eles vêm
+    // da linha da rota). Ao publicar, repassamos o estado global real do
+    // servidor intacto — assim uma aba em sala jamais sobrescreve a seleção
+    // global nem "briga" com outra aba. Só o catálogo (linhas/removidas) muda.
     const g = this._globaisServidor;
+    const isolada = this._salaAtual !== null;
     return {
-      slot: this.slot(),
-      pagina: this.pagina(),
-      diaIdx: this.diaIdx(),
-      desde: this.desde(),
+      slot: isolada ? g.slot : this.slot(),
+      pagina: isolada ? g.pagina : this.pagina(),
+      diaIdx: isolada ? g.diaIdx : this.diaIdx(),
+      desde: isolada ? g.desde : this.desde(),
       linhas: this.linhas(),
-      ativaId: this.ativaId(),
+      ativaId: isolada ? g.ativaId : this.ativaId(),
       removidas: this.removidas(),
     };
   }
@@ -213,15 +202,15 @@ export class LinhaVermelhaService implements OnDestroy {
           (!preservarPaginaLocal && this.pagina() !== paginaRemota) ||
           this.diaIdx() !== state.diaIdx;
 
-        if (this._salaAtual === null) {
-          this._globaisServidor = {
-            slot: state.slot ?? null,
-            pagina: paginaRemota,
-            diaIdx: state.diaIdx ?? null,
-            desde: state.desde ?? 0,
-            ativaId: state.ativaId ?? null,
-          };
-        }
+        // Mantém o estado global real do servidor sempre atualizado. As salas
+        // isoladas o repassam intacto ao publicar, sem nunca sobrescrevê-lo.
+        this._globaisServidor = {
+          slot: state.slot ?? null,
+          pagina: paginaRemota,
+          diaIdx: state.diaIdx ?? null,
+          desde: state.desde ?? 0,
+          ativaId: state.ativaId ?? null,
+        };
         if (this._salaAtual === null) {
           this.slot.set(state.slot ?? null);
           // Uma troca de página feita agora na grade é a fonte da verdade: não
