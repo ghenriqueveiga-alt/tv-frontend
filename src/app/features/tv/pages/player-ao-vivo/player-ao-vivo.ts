@@ -981,7 +981,10 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
     this.seekSeconds.set(Math.max(0, adjustedSeek - inicioEp));
 
     if (adjustedSeek < 0) {
-      const desde = this.linhaService.desde();
+      // Com linha criada, `adjustedSeek` JÁ inclui a fase atual do relógio:
+      // descontar `desde` adiantaria a entrada no episódio. O desconto só vale
+      // para a espera manual sem linha, onde `desde` marca quando ela foi posta.
+      const desde = overrideSlot ? 0 : this.linhaService.desde();
       const elapsed = desde > 0 ? (Date.now() - desde) / 1000 : 0;
       const waitRemaining = Math.max(0, Math.abs(adjustedSeek) - elapsed);
       if (waitRemaining > 0) {
