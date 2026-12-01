@@ -996,11 +996,17 @@ export class Grade implements OnInit, OnDestroy {
         if (bokuFlatLen > 0) maxPages = Math.max(maxPages, Math.ceil(bokuFlatLen / 4));
 
         this.totalPages.set(maxPages);
-        const restored = Math.max(0, Math.min(this.pendingPage, maxPages - 1));
-        if (restored > 0) this.currentPage.set(restored);
-        // Só uma semana pedida explicitamente na URL é publicada ao carregar.
-        // Sem `?page` a grade abre na semana 1 sem mexer no ao-vivo de outra aba.
-        if (this.paginaExplicita) this.linhaService.acompanharPagina(restored);
+        // Abre na semana pedida na URL ou, sem `?page`, na mesma semana que o
+        // ao-vivo está tocando. Assim a semana destacada na grade e o episódio
+        // do player nunca começam divergentes (era o caso de abrir na semana 1
+        // enquanto o player seguia a 5).
+        const alvoInicial = this.paginaExplicita ? this.pendingPage : this.linhaService.pagina();
+        const restored = Math.max(0, Math.min(alvoInicial, maxPages - 1));
+        this.currentPage.set(restored);
+        // Publica uma única vez ao carregar. Não há reação a mudanças
+        // posteriores da linha (isso travava a grade); daqui em diante quem
+        // manda é o clique de semana em `goToPage`.
+        this.linhaService.acompanharPagina(restored);
         this.pendingPage = 0;
         this.paginaExplicita = false;
         this.pageLabels.length = 0;
