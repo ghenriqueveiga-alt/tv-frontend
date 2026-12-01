@@ -2324,13 +2324,17 @@ export class Grade implements OnInit, OnDestroy {
     };
   }
 
-  /** Prepara a linha ativa; a navegação em si é feita pelo `routerLink`.
-   *  Botão do meio: só o link abre a outra aba, sem mexer nesta. */
+  /** Botão esquerdo: ativa a linha e navega para o ao-vivo nesta aba.
+   *  Botão do meio: não intercepta — o `<a>` abre o mesmo URL em outra aba. */
   assistirLinha(linha: LinhaItem, event?: MouseEvent): void {
     if (event && event.button !== 0) return;
+    event?.preventDefault();
     this.linhasPainel.set(false);
     this.nowLineOverride.set(linha.slot);
     this.linhaService.ativarLinha(linha.id);
+    void this.router.navigate(['/tv/ao-vivo/pagina', linha.pagina], {
+      queryParams: this.linhaQueryParams(linha),
+    });
   }
 
   removerLinha(linha: LinhaItem): void {
