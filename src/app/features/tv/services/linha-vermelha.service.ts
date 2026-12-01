@@ -465,8 +465,11 @@ export class LinhaVermelhaService implements OnDestroy {
     if (this.pagina() === pagina) return;
     this.pagina.set(pagina);
     this._paginaLocalAte = Date.now() + 2500;
+    // Só a linha vermelha "normal" (linha-manual) acompanha a semana exibida.
+    // Linhas criadas têm a própria página e não podem ser deslocadas quando o
+    // usuário apenas troca de semana na grade.
     const ativa = this.linhaAtiva();
-    if (ativa) {
+    if (ativa?.id === 'linha-manual') {
       this.linhas.set(this.linhas().map(l => l.id === ativa.id ? { ...l, pagina } : l));
     }
     // Publica a nova página antes de qualquer polling poder devolver a antiga.

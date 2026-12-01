@@ -91,6 +91,9 @@ export class Grade implements OnInit, OnDestroy {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private pendingPage = 0;
+  /** A URL trouxe `?page=`? Só nesse caso a semana restaurada é publicada de
+   *  imediato; abrir a grade sem parâmetro não reescreve a semana do ao-vivo. */
+  private paginaExplicita = false;
   private readonly sanitizer = inject(DomSanitizer);
   private readonly cdr = inject(ChangeDetectorRef);
   private _linhaSub: any;
@@ -508,6 +511,7 @@ export class Grade implements OnInit, OnDestroy {
   ngOnInit(): void {
     const qp = this.route.snapshot.queryParamMap.get('page');
     const parsed = qp !== null ? parseInt(qp, 10) : NaN;
+    this.paginaExplicita = !isNaN(parsed) && parsed >= 0;
     // A página da grade é independente da linha ativa. Seguir a linha aqui
     // travava a grade na página dela (ex.: 118) e impedia trocar de semana.
     this.pendingPage = !isNaN(parsed) && parsed > 0 ? parsed : 0;
@@ -994,9 +998,11 @@ export class Grade implements OnInit, OnDestroy {
         this.totalPages.set(maxPages);
         const restored = Math.max(0, Math.min(this.pendingPage, maxPages - 1));
         if (restored > 0) this.currentPage.set(restored);
-        // A grade NÃO publica a semana no serviço da linha: isso fazia o
-        // player e a própria grade ficarem presos na página da linha ativa.
+        // Só uma semana pedida explicitamente na URL é publicada ao carregar.
+        // Sem `?page` a grade abre na semana 1 sem mexer no ao-vivo de outra aba.
+        if (this.paginaExplicita) this.linhaService.acompanharPagina(restored);
         this.pendingPage = 0;
+        this.paginaExplicita = false;
         this.pageLabels.length = 0;
         for (let p = 0; p < maxPages; p++) {
           this.pageLabels.push(`Semana ${p + 1}`);
@@ -1044,6 +1050,10 @@ export class Grade implements OnInit, OnDestroy {
     if (page < 0 || page >= this.totalPages()) return;
     this.currentPage.set(page);
     this.focarBotaoPagina(page);
+    // A semana escolhida aqui é a mesma que o ao-vivo da linha vermelha normal
+    // deve tocar. Sem publicar, o player global ficava preso na página antiga
+    // e repetia o mesmo episódio em qualquer semana.
+    this.linhaService.acompanharPagina(page);
     void this.router.navigate([], {
       relativeTo: this.route,
       queryParams: page > 0 ? { page } : { page: null },
