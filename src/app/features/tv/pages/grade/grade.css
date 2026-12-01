@@ -192,6 +192,15 @@
 }
 .linha-criar-manual:hover:not(:disabled) { filter: brightness(1.05); }
 .linha-criar-manual:disabled { opacity: .5; cursor: default; }
+.linha-criar-aleatoria {
+  grid-column: 1 / -1; padding: 6px 10px; border-radius: 99px; cursor: pointer;
+  font-size: 11px; font-weight: 700;
+  background: var(--g-surface); color: var(--g-text-dim);
+  border: 1px dashed var(--g-border);
+  transition: border-color .15s ease, color .15s ease;
+}
+.linha-criar-aleatoria:hover:not(:disabled) { border-color: var(--g-accent); color: var(--g-text); }
+.linha-criar-aleatoria:disabled { opacity: .5; cursor: default; }
 .linhas-vazio { font-size: 11px; color: var(--g-text-muted); padding: 6px 0; }
 .linha-item {
   display: flex; align-items: center; gap: 8px; padding: 6px 4px;

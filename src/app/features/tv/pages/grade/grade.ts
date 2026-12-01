@@ -500,7 +500,7 @@ export class Grade implements OnInit, OnDestroy {
     if (this.temaPainel() && !alvo?.closest('.tema-painel, .tema-btn')) {
       this.temaPainel.set(false);
     }
-    if (this.linhasPainel() && !alvo?.closest('.linhas-painel, .linhas-btn, .criar-linha-btn')) {
+    if (this.linhasPainel() && !alvo?.closest('.linhas-painel, .linhas-btn')) {
       this.linhasPainel.set(false);
     }
   }

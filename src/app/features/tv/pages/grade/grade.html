@@ -32,12 +32,6 @@
           <span class="w-1.5 h-1.5 rounded-full bg-red-500"></span>
           Agora
         </button>
-        <button (click)="criarLinhaAleatoria()" [disabled]="loading()"
-           title="Cria uma nova linha com hora, dia, página de episódio e cor aleatórios"
-           class="criar-linha-btn flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition-all"
-           style="background: rgba(139,92,246,0.1); border: 1px solid rgba(139,92,246,0.25); color: #c4b5fd;">
-          🎲 Criar linha
-        </button>
         <div class="linhas-wrap">
           <button type="button" class="linhas-btn" (click)="alternarPainelLinhas()"
                   [class.ativo]="linhasPainel()" [attr.aria-expanded]="linhasPainel()"
@@ -71,6 +65,9 @@
                 </label>
                 <button type="button" class="linha-criar-manual" [disabled]="loading()"
                         (click)="criarLinhaManual()">＋ Criar linha</button>
+                <button type="button" class="linha-criar-aleatoria" [disabled]="loading()"
+                        (click)="criarLinhaAleatoria()"
+                        title="Cria uma nova linha com hora, dia, página de episódio e cor aleatórios">🎲 Criar linha aleatória</button>
               </div>
               @if (linhaService.linhas().length === 0) {
                 <p class="linhas-vazio">Nenhuma linha ainda. Escolha semana, dia e horário acima.</p>
