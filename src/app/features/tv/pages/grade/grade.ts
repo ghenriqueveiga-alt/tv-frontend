@@ -2325,14 +2325,14 @@ export class Grade implements OnInit, OnDestroy {
     };
   }
 
-  /** Botão esquerdo: ativa a linha e navega para o ao-vivo nesta aba.
-   *  Botão do meio: não intercepta — o `<a>` abre o mesmo URL em outra aba. */
+  /** Botão esquerdo: abre a sala da linha nesta aba, sem tocar no estado
+   *  global (ativar outra linha não pode mudar o player de quem já está
+   *  numa sala). Botão do meio: o `<a>` abre o mesmo URL em outra aba. */
   assistirLinha(linha: LinhaItem, event?: MouseEvent): void {
     if (event && event.button !== 0) return;
     event?.preventDefault();
     this.linhasPainel.set(false);
     this.nowLineOverride.set(linha.slot);
-    this.linhaService.ativarLinha(linha.id);
     // Rota canônica da linha: cada linha tem sua própria página ao-vivo.
     void this.router.navigate(['/tv/ao-vivo/linha', linha.id], {
       queryParams: this.linhaQueryParams(linha),

@@ -56,6 +56,14 @@ export class LinhaVermelhaService implements OnDestroy {
   readonly ativaId = signal<string | null>(null);
   readonly linhaAtiva = computed(() => this.linhas().find(l => l.id === this.ativaId()) ?? null);
 
+  /** Modo sala: ao abrir `/tv/ao-vivo/linha/:id`, cada aba mantém a própria
+   *  linha. O catálogo continua compartilhado; slot/página/dia/ativaId globais
+   *  são ignorados por quem está numa sala isolada. */
+  private _salaAtual: string | null = null;
+  ativarSala(id: string): void {
+    this._salaAtual = id;
+  }
+
   readonly mudanca$ = new BehaviorSubject<LinhaChangeEvent | null>(null);
 
   private _pollTimer: any;
@@ -66,6 +74,11 @@ export class LinhaVermelhaService implements OnDestroy {
   private readonly _remocoesPendentes = new Set<string>();
   private readonly _readicoesPendentes = new Set<string>();
   private _removidasServidor: string[] = [];
+  /** Estado global mais recente do servidor: uma sala isolada o repassa
+   *  intacto ao publicar o catálogo, para não apagar a seleção de outras abas. */
+  private _globaisServidor: Pick<LinhaState, 'slot' | 'pagina' | 'diaIdx' | 'desde' | 'ativaId'> = {
+    slot: null, pagina: 0, diaIdx: null, desde: 0, ativaId: null,
+  };
   private _http: HttpClient | null = null;
   /** Janela curta em que a página escolhida na grade não pode ser sobrescrita
    *  por um estado antigo que ainda estava em voo no polling. */
@@ -73,7 +86,7 @@ export class LinhaVermelhaService implements OnDestroy {
 
   private _storageHandler = (e: StorageEvent) => {
     if (e.key !== this._chave()) return;
-    this._recuperar();
+    this._recuperar(this._salaAtual === null);
     this.mudanca$.next({
       slot: this.slot(),
       pagina: this.pagina(),
@@ -99,13 +112,17 @@ export class LinhaVermelhaService implements OnDestroy {
   }
 
   private _estado(): LinhaState {
+    // Numa sala isolada publicamos só o catálogo; o slot/página/dia/ativaId
+    // locais não representam a sala e não podem sobrescrever outras abas.
+    const g = this._globaisServidor;
+    const isolada = this._salaAtual !== null;
     return {
-      slot: this.slot(),
-      pagina: this.pagina(),
-      diaIdx: this.diaIdx(),
-      desde: this.desde(),
+      slot: isolada ? g.slot : this.slot(),
+      pagina: isolada ? g.pagina : this.pagina(),
+      diaIdx: isolada ? g.diaIdx : this.diaIdx(),
+      desde: isolada ? g.desde : this.desde(),
       linhas: this.linhas(),
-      ativaId: this.ativaId(),
+      ativaId: isolada ? g.ativaId : this.ativaId(),
       removidas: this.removidas(),
     };
   }
@@ -147,18 +164,20 @@ export class LinhaVermelhaService implements OnDestroy {
     } catch { }
   }
 
-  private _recuperar(): void {
+  private _recuperar(globais = true): void {
     try {
       const data = localStorage.getItem(this._chave());
       if (!data) return;
       const parsed = JSON.parse(data);
-      this.slot.set(parsed.slot ?? null);
-      this.pagina.set(parsed.pagina ?? 0);
-      this.diaIdx.set(parsed.diaIdx ?? null);
-      this.desde.set(parsed.desde ?? 0);
+      if (globais) {
+        this.slot.set(parsed.slot ?? null);
+        this.pagina.set(parsed.pagina ?? 0);
+        this.diaIdx.set(parsed.diaIdx ?? null);
+        this.desde.set(parsed.desde ?? 0);
+      }
       this.removidas.set(this._normalizarRemovidas(parsed.removidas));
       this.linhas.set(this._normalizarLinhas(parsed.linhas).filter(l => !this.removidas().includes(l.id)));
-      this.ativaId.set(parsed.ativaId ?? null);
+      if (globais) this.ativaId.set(parsed.ativaId ?? null);
     } catch { }
   }
 
@@ -181,17 +200,26 @@ export class LinhaVermelhaService implements OnDestroy {
           (!preservarPaginaLocal && this.pagina() !== paginaRemota) ||
           this.diaIdx() !== state.diaIdx;
 
-        this.slot.set(state.slot ?? null);
-        // Uma troca de página feita agora na grade é a fonte da verdade: não
-        // deixa um GET atrasado trazer a página antiga e travar a grade nela.
-        this.pagina.set(preservarPaginaLocal ? this.pagina() : paginaRemota);
-        this.diaIdx.set(state.diaIdx ?? null);
-        this.desde.set(state.desde ?? 0);
+        this._globaisServidor = {
+          slot: state.slot ?? null,
+          pagina: paginaRemota,
+          diaIdx: state.diaIdx ?? null,
+          desde: state.desde ?? 0,
+          ativaId: state.ativaId ?? null,
+        };
+        if (this._salaAtual === null) {
+          this.slot.set(state.slot ?? null);
+          // Uma troca de página feita agora na grade é a fonte da verdade: não
+          // deixa um GET atrasado trazer a página antiga e travar a grade nela.
+          this.pagina.set(preservarPaginaLocal ? this.pagina() : paginaRemota);
+          this.diaIdx.set(state.diaIdx ?? null);
+          this.desde.set(state.desde ?? 0);
+        }
         this._removidasServidor = this._normalizarRemovidas(state.removidas);
         const removidas = this._removidasComPendentes();
         this.removidas.set(removidas);
         this.linhas.set(this._normalizarLinhas(state.linhas).filter(l => !removidas.includes(l.id)));
-        this.ativaId.set(state.ativaId ?? null);
+        if (this._salaAtual === null) this.ativaId.set(state.ativaId ?? null);
 
         if (localChanged) {
           this.mudanca$.next({

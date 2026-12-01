@@ -1,7 +1,7 @@
 import { Component, signal, computed, inject, OnInit, OnDestroy, ViewChild, viewChild, ElementRef, effect, untracked, input, booleanAttribute, output } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { TvService, BlocoOutput, ProgramaDetalhe } from '../../services/tv.service';
-import { LinhaVermelhaService } from '../../services/linha-vermelha.service';
+import { LinhaVermelhaService, LinhaItem } from '../../services/linha-vermelha.service';
 import { PlayerService } from '../../../player/services/player.service';
 import { PlayerQualityService } from '../../services/player-quality.service';
 import { AuthService } from '../../../../core/services/auth.service';
@@ -62,17 +62,40 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 
-  /** Linha da rota canônica `/tv/ao-vivo/linha/:id`. Mesmo antes da lista
-   *  chegar do servidor, o chat já pode abrir a sala certa. */
+  /** Linha da rota canônica `/tv/ao-vivo/linha/:id`. O player/chat desta
+   *  página são uma sala isolada: o estado que vale aqui vem da rota, nunca
+   *  da linha "ativa" global (que outra aba pode trocar a qualquer momento). */
   private readonly rotaLinhaId = this.route.snapshot.paramMap.get('id');
+  private readonly rotaQuery = this.route.snapshot.queryParamMap;
+  /** Em `/pagina/:pagina?linha=...` a sala também é isolada pela query. */
+  private readonly idSala = this.rotaLinhaId ?? this.rotaQuery.get('linha');
+  private readonly rotaLinhaFallback: LinhaItem | null = this.idSala
+    ? {
+        id: this.idSala,
+        nome: 'LINHA',
+        slot: this.rotaQuery.get('slot'),
+        pagina: Math.max(
+          0,
+          parseInt(this.rotaQuery.get('pagina') ?? this.route.snapshot.paramMap.get('pagina') ?? '0', 10) || 0,
+        ),
+        diaIdx: this.rotaQuery.get('dia') !== null && this.rotaQuery.get('dia') !== ''
+          ? Number(this.rotaQuery.get('dia'))
+          : null,
+        cor: this.rotaQuery.get('cor') ?? '',
+        desde: 0,
+      }
+    : null;
 
-  /** Cada linha tem chat próprio: a sala segue a linha ativa (ou a da rota). */
-  readonly chatSala = computed(() => this.linhaService.ativaId() ?? this.rotaLinhaId ?? CHAT_SALA_GERAL);
+  private linhaDestaSala(): LinhaItem | null {
+    if (!this.idSala) return null;
+    return this.linhaService.linhas().find(l => l.id === this.idSala) ?? this.rotaLinhaFallback;
+  }
+
+  /** Cada linha tem chat próprio: a sala segue SEMPRE a linha da rota. */
+  readonly chatSala = computed(() => this.idSala ?? CHAT_SALA_GERAL);
   readonly chatTitulo = computed(() => {
-    const id = this.linhaService.ativaId() ?? this.rotaLinhaId;
-    if (!id) return 'CHAT AO VIVO';
-    const linha = this.linhaService.linhas().find(l => l.id === id);
-    return linha ? `CHAT · ${linha.nome}` : 'CHAT · LINHA';
+    const linha = this.linhaDestaSala();
+    return linha ? `CHAT · ${linha.nome}` : 'CHAT AO VIVO';
   });
 
   /** Menu do usuário no header da TV. */
@@ -88,6 +111,7 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
   private _linhaSub?: Subscription;
   /** Última página usada no cascata de deslocamentos (recalcula se mudar). */
   private _lastPagina = -1;
+  private _ultimaAssinaturaSala = '';
 
   // ---- QR codes laterais (3 de cada lado da tela) ----
   readonly qrDataUrl = gerarQrDataUrl;
@@ -166,12 +190,34 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
     return this.serverTime.ready() ? this.serverTime.now() : new Date();
   }
 
+  /** Estado da sala desta aba. Fora da rota de linha, continua seguindo o
+   *  estado global (compatibilidade com `/tv/ao-vivo/pagina/:pagina`). */
+  slotSala(): string | null {
+    if (!this.idSala) return this.linhaService.slot();
+    return this.linhaDestaSala()?.slot ?? null;
+  }
+
+  private diaSala(): number | null {
+    if (!this.idSala) return this.linhaService.diaIdx();
+    return this.linhaDestaSala()?.diaIdx ?? null;
+  }
+
+  private paginaSala(): number {
+    if (!this.idSala) return this.linhaService.pagina();
+    return this.linhaDestaSala()?.pagina ?? 0;
+  }
+
+  private desdeSala(): number {
+    if (!this.idSala) return this.linhaService.desde();
+    return this.linhaDestaSala()?.desde ?? 0;
+  }
+
   /**
-   * Página vigente do player: vem da linha ativa. A grade navega por semanas
-   * de forma independente, para não arrastar o ao-vivo (nem ser arrastada).
+   * Página vigente do player: vem da linha da sala (ou do estado global nas
+   * rotas antigas). A grade navega por semanas de forma independente.
    */
   private paginaAlvo(): number {
-    return this.linhaService.pagina();
+    return this.paginaSala();
   }
 
   @ViewChild('videoPlayer') videoRef!: ElementRef<HTMLVideoElement>;
@@ -403,13 +449,13 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
     const now = this.currentTime();
     const dayNum = this.serverTime.ready() ? this.serverTime.getDayOfWeek() : now.getDay();
     const nowIdx = dayNum === 0 ? 6 : dayNum - 1;
-    const ovDia = this.linhaService.slot() !== null ? this.linhaService.diaIdx() : null;
+    const ovDia = this.slotSala() !== null ? this.diaSala() : null;
     const idx = ovDia ?? nowIdx;
     return { dia: this.dias[idx], diaIdx: idx };
   }
 
   get linhaDiaAbrev(): string {
-    const ov = this.linhaService.slot() !== null ? this.linhaService.diaIdx() : null;
+    const ov = this.slotSala() !== null ? this.diaSala() : null;
     if (ov === null || ov === undefined) return '';
     return this.diasAbrev[ov] ?? '';
   }
@@ -560,7 +606,7 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
   }
 
   private effectiveDayIdx(): number {
-    const ovDia = this.linhaService.slot() !== null ? this.linhaService.diaIdx() : null;
+    const ovDia = this.slotSala() !== null ? this.diaSala() : null;
     if (ovDia !== null && ovDia !== undefined) return ovDia;
     const now = this.currentTime();
     return now.getDay() === 0 ? 6 : now.getDay() - 1;
@@ -628,29 +674,25 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
     window.addEventListener('resize', this.aoRedimensionar);
     this.playerQuality.iniciar();
 
-    // Rota por episódio/linha (/tv/ao-vivo/pagina/:pagina ou /linha/:id):
-    // ativa a linha ANTES de carregar os blocos, para o player já abrir no
-    // slot/dia/página daquele episódio — sem passar pelo horário real primeiro.
-    const linhaId = this.route.snapshot.paramMap.get('id');
-    if (linhaId) {
-      const q = this.route.snapshot.queryParamMap;
-      const diaRaw = q.get('dia');
-      // Num dispositivo novo a lista ainda pode estar chegando do servidor;
-      // tenta de novo após o primeiro polling. Se a linha não existir em lugar
-      // nenhum, recria a partir da query compartilhada — com o MESMO id — para
-      // que o link `/linha/:id` funcione também em aba nova/outro aparelho.
-      const tentarAtivar = () => {
-        if (this.linhaService.ativarLinha(linhaId)) return;
-        this.linhaService.ativarPorRota(
-          Math.max(0, parseInt(q.get('pagina') ?? '0', 10) || 0),
-          q.get('slot'),
-          diaRaw !== null && diaRaw !== '' ? Number(diaRaw) : null,
-          q.get('cor') ?? undefined,
-          linhaId,
-        );
+    // Rota canônica da linha: cada sala lê APENAS o id/página/slot/dia da
+    // própria URL (ou do catálogo compartilhado). Nunca ativa a linha no
+    // estado global — isso é o que fazia uma aba trocar o player da outra.
+    if (this.idSala) {
+      this.linhaService.ativarSala(this.idSala);
+      const tentarLocalizar = () => {
+        if (this.linhaService.linhas().some(l => l.id === this.idSala)) return;
+        const f = this.rotaLinhaFallback!;
+        this.linhaService.adicionarLinha({
+          id: f.id,
+          nome: f.nome,
+          slot: f.slot,
+          pagina: f.pagina,
+          diaIdx: f.diaIdx,
+          cor: f.cor || undefined,
+        });
       };
-      if (!this.linhaService.ativarLinha(linhaId)) {
-        setTimeout(tentarAtivar, 2200);
+      if (!this.linhaService.linhas().some(l => l.id === this.idSala)) {
+        setTimeout(tentarLocalizar, 2200);
       }
     } else {
       const pagParam = this.route.snapshot.paramMap.get('pagina');
@@ -678,9 +720,13 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
       this.tickPropaganda();
     }, 1000);
 
+    const linhaInicial = this.linhaDestaSala();
+    this._ultimaAssinaturaSala = linhaInicial
+      ? `${linhaInicial.slot}|${linhaInicial.pagina}|${linhaInicial.diaIdx}`
+      : '';
     this._linhaSub = this.linhaService.mudanca$.subscribe(() => {
-      // Página pode mudar por navegação na grade (outra aba/dispositivo):
-      // o cascata de deslocamentos precisa ser recalculado para a nova página.
+      // Numa sala de linha, só importa o catálogo mudar (a linha pode ter sido
+      // editada em outra aba). O slot/página/dia GLOBAL não interfere aqui.
       const pag = this.paginaAlvo();
       if (pag !== this._lastPagina) {
         this._lastPagina = pag;
@@ -694,6 +740,10 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
         this.adForce = true;
         this.tickPropaganda();
       }
+      const linha = this.linhaDestaSala();
+      const assinaturaSala = linha ? `${linha.slot}|${linha.pagina}|${linha.diaIdx}` : '';
+      if (this.idSala && assinaturaSala === this._ultimaAssinaturaSala) return;
+      this._ultimaAssinaturaSala = assinaturaSala;
       this.updateCurrentBloco();
     });
 
@@ -888,7 +938,7 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
     const s = now.getSeconds();
     const currentTime = `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
 
-    const overrideSlot = this.linhaService.slot();
+    const overrideSlot = this.slotSala();
     let bloco: BlocoOutput | null = null;
 
     if (overrideSlot) {
@@ -1011,7 +1061,7 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
       // Com linha criada, `adjustedSeek` JÁ inclui a fase atual do relógio:
       // descontar `desde` adiantaria a entrada no episódio. O desconto só vale
       // para a espera manual sem linha, onde `desde` marca quando ela foi posta.
-      const desde = overrideSlot ? 0 : this.linhaService.desde();
+      const desde = overrideSlot ? 0 : this.desdeSala();
       const elapsed = desde > 0 ? (Date.now() - desde) / 1000 : 0;
       const waitRemaining = Math.max(0, Math.abs(adjustedSeek) - elapsed);
       if (waitRemaining > 0) {
@@ -1168,7 +1218,7 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
     const blocoStart = (bloco.aHorario ?? '00:00').substring(0, 5);
     const [bh, bm] = blocoStart.split(':').map(Number);
     const blocoTotalSeconds = bh * 3600 + bm * 60;
-    const overrideSlot = this.linhaService.slot();
+    const overrideSlot = this.slotSala();
     if (overrideSlot) return this.posicaoLinhaNoBloco(overrideSlot, blocoStart);
     return now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds() - blocoTotalSeconds;
   }
@@ -2089,7 +2139,7 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
     const alvo = this.diaAlvo();
     const dayIdx = alvo.diaIdx;
     const relogio = this.nowTimeFormatted.substring(0, 5);
-    const currentTime = this.linhaService.slot() ?? relogio;
+    const currentTime = this.slotSala() ?? relogio;
     const gradeId = this.currentBloco()?.aGrade?.aId;
 
     // Percorre os dias em ordem cronológica (hoje → amanhã → …), sempre de

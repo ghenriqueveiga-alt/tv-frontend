@@ -243,8 +243,8 @@
       <!-- EPG BAR -->
       <div class="epg-bar">
         <div class="epg-card epg-now">
-          @if (linhaService.slot()) {
-            <p class="epg-kicker now">◉ Linha &middot; {{ linhaDiaAbrev }} {{ linhaService.slot() }}</p>
+          @if (slotSala()) {
+            <p class="epg-kicker now">◉ Linha &middot; {{ linhaDiaAbrev }} {{ slotSala() }}</p>
           } @else {
             <p class="epg-kicker now">● Agora &middot; {{ currentBloco()!.aHorario?.substring(0, 5) }}</p>
           }
