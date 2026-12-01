@@ -14,6 +14,7 @@ import { environment } from '../../../../../environments/environment';
 import { qrDataUrl as gerarQrDataUrl } from '../../../../core/utils/qr';
 import { pagarComCarteira } from '../../../../core/utils/carteira';
 import { TvChatComponent } from '../../components/chat/chat';
+import { CHAT_SALA_GERAL } from '../../services/chat.service';
 
 interface EpisodioInfo {
   aId: number;
@@ -60,6 +61,19 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
   readonly serverTime = inject(ServerTimeService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+
+  /** Linha da rota canônica `/tv/ao-vivo/linha/:id`. Mesmo antes da lista
+   *  chegar do servidor, o chat já pode abrir a sala certa. */
+  private readonly rotaLinhaId = this.route.snapshot.paramMap.get('id');
+
+  /** Cada linha tem chat próprio: a sala segue a linha ativa (ou a da rota). */
+  readonly chatSala = computed(() => this.linhaService.ativaId() ?? this.rotaLinhaId ?? CHAT_SALA_GERAL);
+  readonly chatTitulo = computed(() => {
+    const id = this.linhaService.ativaId() ?? this.rotaLinhaId;
+    if (!id) return 'CHAT AO VIVO';
+    const linha = this.linhaService.linhas().find(l => l.id === id);
+    return linha ? `CHAT · ${linha.nome}` : 'CHAT · LINHA';
+  });
 
   /** Menu do usuário no header da TV. */
   readonly menuUsuarioAberto = signal(false);
@@ -619,10 +633,24 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
     // slot/dia/página daquele episódio — sem passar pelo horário real primeiro.
     const linhaId = this.route.snapshot.paramMap.get('id');
     if (linhaId) {
+      const q = this.route.snapshot.queryParamMap;
+      const diaRaw = q.get('dia');
       // Num dispositivo novo a lista ainda pode estar chegando do servidor;
-      // tenta de novo após o primeiro polling quando a linha não está local.
+      // tenta de novo após o primeiro polling. Se a linha não existir em lugar
+      // nenhum, recria a partir da query compartilhada — com o MESMO id — para
+      // que o link `/linha/:id` funcione também em aba nova/outro aparelho.
+      const tentarAtivar = () => {
+        if (this.linhaService.ativarLinha(linhaId)) return;
+        this.linhaService.ativarPorRota(
+          Math.max(0, parseInt(q.get('pagina') ?? '0', 10) || 0),
+          q.get('slot'),
+          diaRaw !== null && diaRaw !== '' ? Number(diaRaw) : null,
+          q.get('cor') ?? undefined,
+          linhaId,
+        );
+      };
       if (!this.linhaService.ativarLinha(linhaId)) {
-        setTimeout(() => this.linhaService.ativarLinha(linhaId), 2200);
+        setTimeout(tentarAtivar, 2200);
       }
     } else {
       const pagParam = this.route.snapshot.paramMap.get('pagina');

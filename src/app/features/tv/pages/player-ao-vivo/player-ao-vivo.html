@@ -234,7 +234,7 @@
 
         <!-- Chat: quarta coluna, à direita dos QR codes (desktop). No celular
              uma segunda instância aparece abaixo do título do anime. -->
-        <app-tv-chat class="chat-desktop" />
+        <app-tv-chat class="chat-desktop" [sala]="chatSala()" [titulo]="chatTitulo()" />
 
       </div><!-- /tv-set -->
 
@@ -292,7 +292,7 @@
       </div>
 
       <!-- No celular o chat fica imediatamente abaixo do bloco "Agora". -->
-      <app-tv-chat class="chat-mobile" />
+      <app-tv-chat class="chat-mobile" [sala]="chatSala()" [titulo]="chatTitulo()" />
 
       <!-- INFO GRID -->
       <div class="tv-below">

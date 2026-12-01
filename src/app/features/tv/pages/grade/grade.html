@@ -81,7 +81,7 @@
                   <span class="linha-dot" [style.background]="linha.cor"></span>
                   <span class="linha-nome" [title]="linha.nome">{{ linha.nome }}</span>
                   <a class="linha-assistir"
-                     [routerLink]="['/tv/ao-vivo/pagina', linha.pagina]"
+                     [routerLink]="['/tv/ao-vivo/linha', linha.id]"
                      [queryParams]="linhaQueryParams(linha)"
                      (click)="$event.stopPropagation(); assistirLinha(linha, $event)"
                      title="Abrir o ao-vivo deste episódio (botão do meio abre outra aba)">▶</a>
@@ -440,7 +440,7 @@
          [style.top]="fracaoLinhaCriada(linha) * 100 + '%'">
       <span class="linha-barra" [style.background]="linha.cor"></span>
       <a class="linha-chip"
-         [routerLink]="['/tv/ao-vivo/pagina', linha.pagina]"
+         [routerLink]="['/tv/ao-vivo/linha', linha.id]"
          [queryParams]="linhaQueryParams(linha)"
          (click)="assistirLinha(linha, $event)"
          [title]="'Abrir o ao-vivo: ' + linha.nome + ' (botão do meio abre outra aba)'">▶ {{ linha.nome }}</a>

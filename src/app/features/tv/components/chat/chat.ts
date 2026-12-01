@@ -1,9 +1,9 @@
-import { Component, computed, effect, inject, OnInit, signal, viewChild, ElementRef } from '@angular/core';
+import { Component, computed, effect, inject, input, OnInit, signal, viewChild, ElementRef } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AuthService } from '../../../../core/services/auth.service';
 import { AuthModalMode, AuthModalService } from '../../../../core/services/auth-modal.service';
-import { APELIDO_MAX, ChatMensagem, ChatService } from '../../services/chat.service';
+import { APELIDO_MAX, CHAT_SALA_GERAL, ChatMensagem, ChatService } from '../../services/chat.service';
 import { Usuario, UsuarioService } from '../../../../core/services/usuario.service';
 
 @Component({
@@ -20,6 +20,11 @@ export class TvChatComponent implements OnInit {
   private readonly usuarioService = inject(UsuarioService);
 
   private readonly router = inject(Router);
+
+  /** Sala deste chat: uma por linha vermelha; padrão é o ao-vivo comum. */
+  readonly sala = input<string>(CHAT_SALA_GERAL);
+  readonly titulo = input<string>('CHAT AO VIVO');
+
   readonly rascunho = signal('');
 
   readonly apelidoMax = APELIDO_MAX;
@@ -38,6 +43,10 @@ export class TvChatComponent implements OnInit {
   private readonly apelidoInput = viewChild<ElementRef<HTMLInputElement>>('apelidoInput');
 
   constructor() {
+    // A rota pode trocar de linha sem recriar o componente: reconecta o SSE
+    // e troca o histórico sempre que a sala (ou o título) muda.
+    effect(() => this.chat.iniciar(this.sala()));
+
     // Mantém o scroll no fim quando chega mensagem nova.
     effect(() => {
       this.chat.mensagens().length;
@@ -60,7 +69,7 @@ export class TvChatComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    this.chat.iniciar();
+    this.chat.iniciar(this.sala());
   }
 
   abrirAuth(modo: AuthModalMode): void {

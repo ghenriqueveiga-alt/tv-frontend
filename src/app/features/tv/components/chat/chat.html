@@ -2,7 +2,7 @@
   <header class="chat-head">
     <span class="chat-titulo">
       <span class="chat-dot" [class.chat-dot-on]="chat.conectado()"></span>
-      CHAT AO VIVO
+      {{ titulo() }}
     </span>
     <span class="chat-usuario-area">
       @if (auth.isAuthenticated()) {

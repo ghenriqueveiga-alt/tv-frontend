@@ -4,6 +4,8 @@ import { environment } from '../../../../environments/environment';
 
 export interface ChatMensagem {
   aId: number;
+  /** Sala do chat (id da linha; 'geral' no ao-vivo sem linha escolhida). */
+  aSala: string;
   aApelido: string;
   aTexto: string;
   /** epoch millis (o servidor manda o horário em UTC). */
@@ -21,6 +23,8 @@ interface ChatHistorico {
 }
 
 interface ChatLimpeza {
+  /** Sala que foi limpa; as outras linhas não são afetadas. */
+  aSala: string;
   /** epoch millis do servidor, no mesmo instante do evento SSE. */
   aLimpoEm: number;
 }
@@ -47,6 +51,7 @@ interface ChatStatus {
 }
 
 interface ChatBanimentoResultado {
+  aSala: string;
   aUsuarioUuid: string;
   aBanido: boolean;
   aMensagens: ChatMensagem[];
@@ -54,6 +59,7 @@ interface ChatBanimentoResultado {
 
 const LIMITE_LOCAL = 150;
 export const APELIDO_MAX = 24;
+export const CHAT_SALA_GERAL = 'geral';
 
 /** Duração do fade de saída/entrada e tempo em que o aviso fica visível. */
 const FADE_LIMPEZA_MS = 320;
@@ -65,7 +71,9 @@ export type FaseLimpeza = 'normal' | 'saindo' | 'aviso' | 'saindo-aviso';
 /**
  * Chat ao vivo: histórico no banco (GET) + mensagens novas por SSE.
  * É singleton (providedIn root): as duas instâncias visuais do player —
- * desktop e celular — compartilham a mesma conexão e a mesma lista.
+ * desktop e celular — compartilham a mesma conexão e a mesma lista da sala
+ * atual. Cada linha vermelha tem uma sala própria; trocar de linha reconecta
+ * o SSE e troca o histórico, sem misturar mensagens.
  * O apelido enviado vem da conta logada (JWT); o usuário pode personalizar
  * esse nome, mas nunca escolhe o nome de outra pessoa.
  */
@@ -74,6 +82,9 @@ export class ChatService implements OnDestroy {
 
   private readonly http = inject(HttpClient);
   private readonly baseUrl = environment.API_URL + '/api/v1/chat';
+
+  /** Sala atual do chat: `geral` ou o id da linha vermelha aberta. */
+  readonly sala = signal(CHAT_SALA_GERAL);
 
   readonly mensagens = signal<ChatMensagem[]>([]);
   readonly conectado = signal(false);
@@ -112,17 +123,43 @@ export class ChatService implements OnDestroy {
   /** Mensagens que chegaram durante o fade e só aparecem depois do aviso. */
   private mensagensPendentes: ChatMensagem[] = [];
 
-  /** Chamado pelo componente ao entrar na página. Idempotente. */
-  iniciar(): void {
-    if (this.iniciado || typeof EventSource === 'undefined') return;
+  /** Chamado pelo componente ao entrar na página (ou trocar de linha).
+   *  Idempotente na mesma sala; reconecta e troca o histórico ao mudar. */
+  iniciar(sala: string = CHAT_SALA_GERAL): void {
+    if (typeof EventSource === 'undefined') return;
+    const novaSala = this.normalizarSala(sala);
+    if (this.iniciado && this.sala() === novaSala) return;
+
+    if (this.iniciado) this.desconectar();
+    this.sala.set(novaSala);
     this.iniciado = true;
+    this.primeiraAbertura = true;
+    this.mensagens.set([]);
+    this.limpoEm = 0;
+    this.mensagensPendentes = [];
+    this.faseLimpeza.set('normal');
+    this.erro.set('');
+    this.cancelarTimersLimpeza();
     this.carregarHistorico();
     this.conectar();
   }
 
-  ngOnDestroy(): void {
+  /** Fecha o SSE da sala atual (também usado no destroy do singleton). */
+  private desconectar(): void {
     this.es?.close();
     this.es = null;
+    this.iniciado = false;
+    this.conectado.set(false);
+  }
+
+  /** Mesma normalização do backend: sem caracteres de URL e no máximo 100. */
+  private normalizarSala(valor: string | null | undefined): string {
+    const sala = (valor ?? '').trim().replace(/[^A-Za-z0-9_-]/g, '_');
+    return sala ? sala.slice(0, 100) : CHAT_SALA_GERAL;
+  }
+
+  ngOnDestroy(): void {
+    this.desconectar();
     this.cancelarTimersLimpeza();
   }
 
@@ -249,7 +286,8 @@ export class ChatService implements OnDestroy {
     this.banindoUuid.set(uuid);
     this.erroBanimentos.set('');
 
-    this.http.post<ChatBanimentoResultado>(`${this.baseUrl}/banimentos`, { aUsuarioUuid: uuid }).subscribe({
+    this.http.post<ChatBanimentoResultado>(`${this.baseUrl}/banimentos`,
+      { aUsuarioUuid: uuid }, { params: { sala: this.sala() } }).subscribe({
       next: (res) => this.aplicarBanimento(res),
       error: (err: HttpErrorResponse) => {
         this.erroBanimentos.set(this.mensagemErro(err, 'Não foi possível banir a conta.'));
@@ -263,7 +301,8 @@ export class ChatService implements OnDestroy {
     this.banindoUuid.set(uuid);
     this.erroBanimentos.set('');
 
-    this.http.delete<ChatBanimentoResultado>(`${this.baseUrl}/banimentos/${encodeURIComponent(uuid)}`).subscribe({
+    this.http.delete<ChatBanimentoResultado>(`${this.baseUrl}/banimentos/${encodeURIComponent(uuid)}`,
+      { params: { sala: this.sala() } }).subscribe({
       next: (res) => this.aplicarBanimento(res),
       error: (err: HttpErrorResponse) => {
         this.erroBanimentos.set(this.mensagemErro(err, 'Não foi possível desbanir a conta.'));
@@ -278,7 +317,8 @@ export class ChatService implements OnDestroy {
     this.banindoMensagemId.set(id);
     this.erro.set('');
 
-    this.http.post<ChatBanimentoResultado>(`${this.baseUrl}/mensagens/${id}/banir`, null).subscribe({
+    this.http.post<ChatBanimentoResultado>(`${this.baseUrl}/mensagens/${id}/banir`, null,
+      { params: { sala: this.sala() } }).subscribe({
       next: (res) => this.aplicarBanimento(res),
       error: (err: HttpErrorResponse) => {
         this.erro.set(this.mensagemErro(err, 'Não foi possível banir o usuário desta mensagem.'));
@@ -292,7 +332,8 @@ export class ChatService implements OnDestroy {
     this.banindoMensagemId.set(id);
     this.erro.set('');
 
-    this.http.delete<ChatBanimentoResultado>(`${this.baseUrl}/mensagens/${id}/banir`).subscribe({
+    this.http.delete<ChatBanimentoResultado>(`${this.baseUrl}/mensagens/${id}/banir`,
+      { params: { sala: this.sala() } }).subscribe({
       next: (res) => this.aplicarBanimento(res),
       error: (err: HttpErrorResponse) => {
         this.erro.set(this.mensagemErro(err, 'Não foi possível desbanir o usuário desta mensagem.'));
@@ -305,7 +346,8 @@ export class ChatService implements OnDestroy {
   private aplicarBanimento(res: ChatBanimentoResultado | null | undefined): void {
     this.banindoUuid.set('');
     this.banindoMensagemId.set(null);
-    this.adicionar(res?.aMensagens ?? []);
+    // A resposta pode chegar depois de uma troca de sala: nunca mistura linhas.
+    if (!res?.aSala || res.aSala === this.sala()) this.adicionar(res?.aMensagens ?? []);
     this.carregarBanimentos(true);
   }
 
@@ -326,7 +368,8 @@ export class ChatService implements OnDestroy {
     }
     this.enviando.set(true);
     this.erro.set('');
-    this.http.post<ChatMensagem>(this.baseUrl, { aTexto: mensagem }).subscribe({
+    this.http.post<ChatMensagem>(this.baseUrl,
+      { aTexto: mensagem, aSala: this.sala() }).subscribe({
       next: (m) => {
         this.adicionar([m]);
         this.enviando.set(false);
@@ -364,8 +407,10 @@ export class ChatService implements OnDestroy {
     if (this.limpando()) return;
     this.limpando.set(true);
     this.erro.set('');
-    this.http.delete<ChatLimpeza>(`${this.baseUrl}/todos`).subscribe({
+    this.http.delete<ChatLimpeza>(`${this.baseUrl}/todos`,
+      { params: { sala: this.sala() } }).subscribe({
       next: (res) => {
+        if (res?.aSala && res.aSala !== this.sala()) return;
         this.aplicarLimpeza(res?.aLimpoEm ?? Date.now());
         this.limpando.set(false);
       },
@@ -379,14 +424,21 @@ export class ChatService implements OnDestroy {
   }
 
   private carregarHistorico(): void {
-    this.http.get<ChatHistorico>(this.baseUrl, { params: { limite: '100' } }).subscribe({
-      next: (res) => this.adicionar(res?.aMensagens ?? []),
+    const sala = this.sala();
+    this.http.get<ChatHistorico>(this.baseUrl,
+      { params: { limite: '100', sala } }).subscribe({
+      next: (res) => {
+        // Requisição antiga pode voltar depois da troca de sala.
+        if (sala !== this.sala()) return;
+        this.adicionar(res?.aMensagens ?? []);
+      },
       error: () => { },
     });
   }
 
   private conectar(): void {
-    this.es = new EventSource(`${this.baseUrl}/events`);
+    const sala = this.sala();
+    this.es = new EventSource(`${this.baseUrl}/events?sala=${encodeURIComponent(sala)}`);
     this.es.onopen = () => {
       this.conectado.set(true);
       // Reconexão pode ter perdido mensagens: o histórico é idempotente.
@@ -416,6 +468,7 @@ export class ChatService implements OnDestroy {
     this.es.addEventListener('chat-limpo', (ev) => {
       try {
         const limpeza = JSON.parse((ev as MessageEvent<string>).data) as ChatLimpeza;
+        if (limpeza.aSala && limpeza.aSala !== this.sala()) return;
         this.aplicarLimpeza(limpeza.aLimpoEm);
       } catch { /* evento malformado: ignora */ }
     });
@@ -465,16 +518,20 @@ export class ChatService implements OnDestroy {
   private adicionar(novas: ChatMensagem[]): void {
     if (!novas?.length) return;
 
+    // Defesa final: nenhuma mensagem de outra linha entra na lista atual.
+    const daSala = novas.filter(m => (m?.aSala ?? CHAT_SALA_GERAL) === this.sala());
+    if (!daSala.length) return;
+
     // Durante a transição as mensagens ficam guardadas para aparecerem depois.
     if (this.faseLimpeza() !== 'normal') {
-      for (const m of novas) {
+      for (const m of daSala) {
         if (m?.aId && m.aCriadoEm > this.limpoEm) this.mensagensPendentes.push(m);
       }
       return;
     }
 
     const porId = new Map(this.mensagens().map(m => [m.aId, m]));
-    for (const m of novas) {
+    for (const m of daSala) {
       // Depois de uma limpeza, ignorar mensagens salvas antes dela.
       if (m?.aId && m.aCriadoEm > this.limpoEm) porId.set(m.aId, m);
     }

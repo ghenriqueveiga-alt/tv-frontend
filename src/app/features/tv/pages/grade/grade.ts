@@ -2317,6 +2317,7 @@ export class Grade implements OnInit, OnDestroy {
    *  normal continua navegando na aba atual pelo RouterLink). */
   linhaQueryParams(linha: LinhaItem): Record<string, string | number | undefined> {
     return {
+      pagina: linha.pagina,
       slot: linha.slot ?? undefined,
       dia: linha.diaIdx ?? undefined,
       cor: linha.cor,
@@ -2332,7 +2333,8 @@ export class Grade implements OnInit, OnDestroy {
     this.linhasPainel.set(false);
     this.nowLineOverride.set(linha.slot);
     this.linhaService.ativarLinha(linha.id);
-    void this.router.navigate(['/tv/ao-vivo/pagina', linha.pagina], {
+    // Rota canônica da linha: cada linha tem sua própria página ao-vivo.
+    void this.router.navigate(['/tv/ao-vivo/linha', linha.id], {
       queryParams: this.linhaQueryParams(linha),
     });
   }
