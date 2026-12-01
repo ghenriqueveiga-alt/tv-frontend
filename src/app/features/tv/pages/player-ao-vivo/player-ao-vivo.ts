@@ -443,6 +443,9 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
   private _endedProgramId: number | null = null;
   /** Episódio do qual o vídeo carregado veio (detecta troca de página na grade). */
   private _videoEpId: number | null = null;
+  /** Reposições por fim prematuro do stream (MP4 fragmentado sem duração). */
+  private _endedRecoverCount = 0;
+  private _endedRecoverAtPos = 0;
 
   // ---- Sincronização da "borda ao vivo" e recuperação de travamento ----
   /** Último salto de sincronização (evita salto em cadeia). */
@@ -1329,6 +1332,8 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
     if (!ep) return;
 
     this._videoEpId = ep.aId;
+    this._endedRecoverCount = 0;
+    this._endedRecoverAtPos = 0;
     this.recoverySeek = null;
     this.initialLoadPending = true;
     this.videoStarted = false;
@@ -1576,11 +1581,17 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
     setTimeout(() => (this.suppressSeekGuard = false), 500);
   }
 
+  /** Posição do relógio da grade dentro do arquivo atual (sem limitar pelo
+   *  buffer): é a borda que o vídeo deveria alcançar neste instante. */
+  private bordaRelogio(): number {
+    const elapsed = this.tuneInAt ? Math.max(0, (Date.now() - this.tuneInAt) / 1000) : 0;
+    return Math.max(0, this.liveBase + elapsed);
+  }
+
   /** Posição que o vídeo deveria ocupar pelo relógio da grade. */
   private wallEdge(): number {
     const video = this.videoRef?.nativeElement;
-    const elapsed = this.tuneInAt ? Math.max(0, (Date.now() - this.tuneInAt) / 1000) : 0;
-    let edge = this.liveBase + elapsed;
+    let edge = this.bordaRelogio();
     if (video && isFinite(video.duration) && video.duration > 0) {
       // Com `inicio` o duration é o tempo RESTANTE; a borda continua absoluta.
       edge = Math.min(edge, this.streamOffset + video.duration);
@@ -1735,6 +1746,7 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
   }
 
   onVideoEnded(): void {
+    if (this.retomarConteudoSeAntecipado()) return;
     this.videoEnded.set(true);
     this.isPlaying.set(false);
     this._suppressAutoPlay = true;
@@ -1743,6 +1755,61 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
     if (video) {
       video.pause();
     }
+  }
+
+  /**
+   * O stream de baixa qualidade é um MP4 fragmentado sem duração no cabeçalho.
+   * O Chrome pode considerar o vídeo encerrado no fim do trecho já bufferizado,
+   * antes do fim real do episódio, e cair no "Tempo livre" no meio do bloco.
+   * Enquanto o relógio da grade ainda estiver dentro do episódio, reabre o
+   * stream na borda atual em vez de aceitar esse fim prematuro.
+   */
+  private retomarConteudoSeAntecipado(): boolean {
+    if (this.arquivoAtual == null) return false;
+    const bloco = this.currentBloco();
+    const ep = this.currentEpisodio();
+    if (!bloco || !ep) return false;
+
+    // Bloco multiepisódio: se o relógio já entrou no próximo episódio do
+    // pacote, deixa o fluxo normal trocar o arquivo (não reabre o que acabou).
+    const alvo = this.episodioAlvo(bloco, this.diaAlvo().dia);
+    if (alvo && this._videoEpId !== null && alvo.aId !== this._videoEpId) {
+      this._suppressAutoPlay = false;
+      this.videoEnded.set(false);
+      this.updateCurrentBloco();
+      return true;
+    }
+
+    const duracao = this.parseDurationSec(ep.aDuracao ?? null);
+    if (duracao <= 0) return false;
+
+    const borda = this.bordaRelogio();
+    // Fim legítimo: o relógio já alcançou a duração do episódio.
+    if (borda >= duracao - 2) return false;
+
+    // Se o vídeo andou desde a última reposição, o problema não é um laço:
+    // zera o contador para permitir novas recuperações ao longo do episódio.
+    if (borda - this._endedRecoverAtPos > 20) this._endedRecoverCount = 0;
+    // Arquivo menor que a duração cadastrada: depois de algumas tentativas
+    // não há mais conteúdo para buscar; aceita o fim para não recarregar em laço.
+    if (this._endedRecoverCount >= 4) return false;
+
+    const alvoPos = Math.max(1, Math.min(Math.floor(borda), Math.floor(duracao) - 1));
+    this._endedRecoverCount++;
+    this._endedRecoverAtPos = alvoPos;
+    this.seekSeconds.set(alvoPos);
+    this._suppressAutoPlay = false;
+    this.videoEnded.set(false);
+    this.setStreamUrl(this.arquivoAtual);
+    // No HD o seek é por `#t=` e o `loadeddata` não reaplica o offset; fixa a
+    // borda já na posição da reposição para o relógio não voltar ao início.
+    this.liveBase = alvoPos;
+    this.tuneInAt = Date.now();
+    this.lastEdgeSyncAt = 0;
+    this.lastProgressAt = Date.now();
+    this.lastProgressPos = -1;
+    this.lastBufferedEnd = 0;
+    return true;
   }
 
   get freeCountdownSec(): number {
