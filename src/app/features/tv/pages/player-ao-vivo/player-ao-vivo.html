@@ -73,6 +73,17 @@
         </div>
         <div class="tv-bezel-bottom"></div>
       </div>
+  } @else if (linhaRemovida()) {
+      <div class="tv-set">
+        <div class="tv-bezel-top"></div>
+        <div class="tv-screen tv-center tv-static">
+          <span class="text-5xl block mb-3">📺</span>
+          <p class="text-lg font-bold tracking-widest">LINHA REMOVIDA</p>
+          <p class="text-sm text-gray-500 mt-1">Esta linha não está mais na grade</p>
+          <p class="text-xs text-gray-600 mt-1 font-mono">{{ nowTimeFormatted }} &middot; {{ currentFaixa }}</p>
+        </div>
+        <div class="tv-bezel-bottom"></div>
+      </div>
   } @else if (!currentBloco()) {
       <div class="tv-set">
         <div class="tv-bezel-top"></div>

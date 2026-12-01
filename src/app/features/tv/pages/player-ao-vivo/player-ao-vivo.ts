@@ -67,11 +67,13 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
    *  da linha "ativa" global (que outra aba pode trocar a qualquer momento). */
   private readonly rotaLinhaId = this.route.snapshot.paramMap.get('id');
   private readonly rotaQuery = this.route.snapshot.queryParamMap;
-  /** Em `/pagina/:pagina?linha=...` a sala também é isolada pela query. */
-  private idSala = this.rotaLinhaId ?? this.rotaQuery.get('linha');
-  private readonly rotaLinhaFallback: LinhaItem | null = this.idSala
+  /** Em `/pagina/:pagina?linha=...` a sala também é isolada pela query.
+   *  Signal para os `computed` (chat/título/removida) reagirem à navegação
+   *  entre linhas na mesma aba — o Angular reutiliza o componente. */
+  private readonly idSala = signal<string | null>(this.rotaLinhaId ?? this.rotaQuery.get('linha'));
+  private readonly rotaLinhaFallback: LinhaItem | null = this.idSala()
     ? {
-        id: this.idSala,
+        id: this.idSala()!,
         nome: 'LINHA',
         slot: this.rotaQuery.get('slot'),
         pagina: Math.max(
@@ -86,13 +88,22 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
       }
     : null;
 
+  /** Linha da sala; `null` quando não há id ou quando ele foi removido
+   *  (uma aba antiga/bookmark não pode ressuscitar a linha). */
   private linhaDestaSala(): LinhaItem | null {
-    if (!this.idSala) return null;
-    return this.linhaService.linhas().find(l => l.id === this.idSala) ?? this.rotaLinhaFallback;
+    const id = this.idSala();
+    if (!id || this.linhaService.removidas().includes(id)) return null;
+    return this.linhaService.linhas().find(l => l.id === id) ?? this.rotaLinhaFallback;
   }
 
+  /** Linha da rota foi removida do catálogo compartilhado. */
+  readonly linhaRemovida = computed(() => {
+    const id = this.idSala();
+    return !!id && this.linhaService.removidas().includes(id);
+  });
+
   /** Cada linha tem chat próprio: a sala segue SEMPRE a linha da rota. */
-  readonly chatSala = computed(() => this.idSala ?? CHAT_SALA_GERAL);
+  readonly chatSala = computed(() => this.idSala() ?? CHAT_SALA_GERAL);
   readonly chatTitulo = computed(() => {
     const linha = this.linhaDestaSala();
     return linha ? `CHAT · ${linha.nome}` : 'CHAT AO VIVO';
@@ -194,22 +205,22 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
   /** Estado da sala desta aba. Fora da rota de linha, continua seguindo o
    *  estado global (compatibilidade com `/tv/ao-vivo/pagina/:pagina`). */
   slotSala(): string | null {
-    if (!this.idSala) return this.linhaService.slot();
+    if (!this.idSala()) return this.linhaService.slot();
     return this.linhaDestaSala()?.slot ?? null;
   }
 
   private diaSala(): number | null {
-    if (!this.idSala) return this.linhaService.diaIdx();
+    if (!this.idSala()) return this.linhaService.diaIdx();
     return this.linhaDestaSala()?.diaIdx ?? null;
   }
 
   private paginaSala(): number {
-    if (!this.idSala) return this.linhaService.pagina();
+    if (!this.idSala()) return this.linhaService.pagina();
     return this.linhaDestaSala()?.pagina ?? 0;
   }
 
   private desdeSala(): number {
-    if (!this.idSala) return this.linhaService.desde();
+    if (!this.idSala()) return this.linhaService.desde();
     return this.linhaDestaSala()?.desde ?? 0;
   }
 
@@ -678,10 +689,14 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
     // Rota canônica da linha: cada sala lê APENAS o id/página/slot/dia da
     // própria URL (ou do catálogo compartilhado). Nunca ativa a linha no
     // estado global — isso é o que fazia uma aba trocar o player da outra.
-    if (this.idSala) {
-      this.linhaService.ativarSala(this.idSala);
+    const idInicial = this.idSala();
+    if (idInicial) {
+      this.linhaService.ativarSala(idInicial);
       const tentarLocalizar = () => {
-        if (this.linhaService.linhas().some(l => l.id === this.idSala)) return;
+        // Linha removida tem lápide: nunca recriar (senão a remoção "volta"
+        // em qualquer aba antiga/bookmark aberto nela).
+        if (this.linhaService.removidas().includes(idInicial)) return;
+        if (this.linhaService.linhas().some(l => l.id === idInicial)) return;
         const f = this.rotaLinhaFallback!;
         this.linhaService.adicionarLinha({
           id: f.id,
@@ -692,7 +707,8 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
           cor: f.cor || undefined,
         });
       };
-      if (!this.linhaService.linhas().some(l => l.id === this.idSala)) {
+      if (!this.linhaService.removidas().includes(idInicial)
+        && !this.linhaService.linhas().some(l => l.id === idInicial)) {
         setTimeout(tentarLocalizar, 2200);
       }
     } else {
@@ -715,13 +731,14 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
     this.paramSub = this.route.paramMap.subscribe((paramMap) => {
       const q = this.route.snapshot.queryParamMap;
       const newId = paramMap.get('id') ?? q.get('linha');
-      if (newId === this.idSala) return;
-      this.idSala = newId;
+      if (newId === this.idSala()) return;
+      this.idSala.set(newId);
       if (!newId) return;
       // Nova sala: garante a linha no catálogo e recalcula tudo para a página
       // dela. Sem isso, o player poderia continuar no episódio/bloco anterior.
       this.linhaService.ativarSala(newId);
-      if (!this.linhaService.linhas().some(l => l.id === newId)) {
+      if (!this.linhaService.removidas().includes(newId)
+        && !this.linhaService.linhas().some(l => l.id === newId)) {
         this.linhaService.adicionarLinha({
           id: newId,
           nome: 'LINHA',
@@ -775,7 +792,7 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
       }
       const linha = this.linhaDestaSala();
       const assinaturaSala = linha ? `${linha.slot}|${linha.pagina}|${linha.diaIdx}` : '';
-      if (this.idSala && assinaturaSala === this._ultimaAssinaturaSala) return;
+      if (this.idSala() && assinaturaSala === this._ultimaAssinaturaSala) return;
       this._ultimaAssinaturaSala = assinaturaSala;
       this.updateCurrentBloco();
     });
@@ -962,6 +979,18 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
   }
 
   private updateCurrentBloco(): void {
+    // Linha removida da grade: não sintoniza nada (e, principalmente, não
+    // ressuscita a linha recriando-a no catálogo).
+    if (this.linhaRemovida()) {
+      this.currentBloco.set(null);
+      this.currentEpisodio.set(null);
+      this.videoUrl.set(null);
+      this.videoEnded.set(false);
+      this.lastDetalheProgramaId = 0;
+      this.programaDetalhe.set(null);
+      this.loading.set(false);
+      return;
+    }
     const now = this.currentTime();
     const alvo = this.diaAlvo();
     const dayIdx = alvo.diaIdx;
