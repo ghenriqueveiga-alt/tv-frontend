@@ -68,7 +68,7 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
   private readonly rotaLinhaId = this.route.snapshot.paramMap.get('id');
   private readonly rotaQuery = this.route.snapshot.queryParamMap;
   /** Em `/pagina/:pagina?linha=...` a sala também é isolada pela query. */
-  private readonly idSala = this.rotaLinhaId ?? this.rotaQuery.get('linha');
+  private idSala = this.rotaLinhaId ?? this.rotaQuery.get('linha');
   private readonly rotaLinhaFallback: LinhaItem | null = this.idSala
     ? {
         id: this.idSala,
@@ -109,6 +109,7 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
     if (ev.key === 'Escape') this.menuUsuarioAberto.set(false);
   };
   private _linhaSub?: Subscription;
+  private paramSub?: Subscription;
   /** Última página usada no cascata de deslocamentos (recalcula se mudar). */
   private _lastPagina = -1;
   private _ultimaAssinaturaSala = '';
@@ -709,6 +710,29 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
       }
     }
 
+    // Subscreve mudanças de parâmetro da rota para atualizar idSala
+    // quando o usuário clicar em outra linha (componente reutilizado pelo Angular).
+    this.route.paramMap.subscribe((paramMap) => {
+      const newId = paramMap.get('id') ?? this.rotaQuery.get('linha');
+      if (newId !== this.idSala) {
+        this.idSala = newId;
+        // Quando a sala muda, recriar a linha no catálogo se necessário
+        if (newId) {
+          this.linhaService.ativarSala(newId);
+          if (!this.linhaService.linhas().some(l => l.id === newId)) {
+            const f = this.rotaLinhaFallback!;
+            this.linhaService.adicionarLinha({
+              id: f.id,
+              nome: f.nome,
+              slot: f.slot,
+              pagina: f.pagina,
+              diaIdx: f.diaIdx,
+              cor: f.cor || undefined,
+            });
+          }
+        }
+      }
+    });
     const seekParam = this.route.snapshot.queryParamMap.get('seek');
     if (seekParam) {
       this.initialSeekOffset = parseInt(seekParam, 10);
@@ -773,6 +797,7 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     if (this._timerInterval) clearInterval(this._timerInterval);
     this._linhaSub?.unsubscribe();
+    this.paramSub?.unsubscribe();
     this.sseSub?.unsubscribe();
     document.removeEventListener('fullscreenchange', this.fsChangeHandler);
     document.removeEventListener('webkitfullscreenchange', this.fsChangeHandler);
