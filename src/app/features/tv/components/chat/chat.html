@@ -1,32 +1,32 @@
-<section class="chat-card" aria-label="Chat ao vivo">
+<section class="chat-card" aria-label="Chat ao vivo" [class.chat-admin-view]="auth.isAdmin()">
   <header class="chat-head">
-    <div class="chat-head-topo">
-      <span class="chat-titulo">
-        <span class="chat-dot" [class.chat-dot-on]="chat.conectado()"></span>
-        {{ titulo() }}
-      </span>
-      @if (auth.isAuthenticated()) {
-        <button type="button" class="chat-sair" title="Sair" aria-label="Sair" (click)="sair()">×</button>
-      }
-    </div>
+    <span class="chat-titulo">
+      <span class="chat-dot" [class.chat-dot-on]="chat.conectado()"></span>
+      {{ titulo() }}
+    </span>
+
     <div class="chat-head-acoes">
       @if (auth.isAuthenticated()) {
         @if (chat.banido()) {
-          <span class="chat-usuario" [title]="nomeNoChat()">{{ nomeNoChat() }}</span>
+          <span class="chat-usuario chat-usuario-fixo" [title]="nomeNoChat()">{{ nomeNoChat() }}</span>
         } @else {
           <button type="button" class="chat-usuario chat-usuario-editar"
                   [title]="'Mudar seu nome no chat (máx. ' + apelidoMax + ' caracteres)'"
                   aria-label="Mudar seu nome no chat" (click)="alternarEdicaoApelido()">
-            {{ nomeNoChat() }} <span aria-hidden="true">✎</span>
+            {{ nomeNoChat() }}<span class="chat-usuario-icone" aria-hidden="true">✎</span>
           </button>
         }
       } @else {
-        <span class="chat-usuario" title="Visitante">Visitante</span>
+        <span class="chat-usuario chat-usuario-fixo" title="Visitante">Visitante</span>
       }
       @if (auth.isAdmin()) {
-        <button type="button" class="chat-limpar" title="Limpar as mensagens desta sala"
+        <button type="button" class="chat-icone chat-limpar" title="Limpar as mensagens desta sala"
                 aria-label="Limpar as mensagens desta sala" [disabled]="chat.limpando()"
                 (click)="limpar()">🧹</button>
+      }
+      @if (auth.isAuthenticated()) {
+        <button type="button" class="chat-icone chat-sair" title="Sair" aria-label="Sair"
+                (click)="sair()">×</button>
       }
     </div>
   </header>
@@ -66,10 +66,11 @@
         </p>
       }
       @for (m of chat.mensagens(); track m.aId) {
-        <div class="chat-msg" [class.chat-msg-apagada]="m.aApagada">
-          <div class="chat-meta">
+        <div class="chat-msg" [class.chat-msg-apagada]="m.aApagada"
+             [class.chat-msg-admin]="m.aAutorAdmin">
+          <div class="chat-msg-acoes">
             @if (auth.isAdmin() && !m.aAutorAdmin && m.aBanido !== null && m.aBanido !== undefined) {
-              <button type="button" class="chat-banir"
+              <button type="button" class="chat-icone chat-banir"
                       [title]="m.aBanido ? 'Desbanir esta conta do chat' : 'Banir esta conta do chat'"
                       [attr.aria-label]="m.aBanido ? 'Desbanir esta conta do chat' : 'Banir esta conta do chat'"
                       [disabled]="chat.banindoMensagemId() === m.aId || !!chat.banindoUuid()"
@@ -77,17 +78,19 @@
                 {{ m.aBanido ? 'Desbanir' : 'Banir' }}
               </button>
             }
-            <span class="chat-user">{{ m.aApelido }}</span>
-            <span class="chat-meta-dir">
-              <span class="chat-time">{{ hora(m.aCriadoEm) }}</span>
-              @if (auth.isAdmin() && !m.aApagada && !m.aAutorAdmin) {
-                <button type="button" class="chat-apagar" title="Apagar mensagem"
-                        aria-label="Apagar mensagem" [disabled]="chat.apagando()"
-                        (click)="apagar(m)">🗑️</button>
-              }
-            </span>
+            @if (auth.isAdmin() && !m.aApagada && !m.aAutorAdmin) {
+              <button type="button" class="chat-icone chat-apagar" title="Apagar mensagem"
+                      aria-label="Apagar mensagem" [disabled]="chat.apagando()"
+                      (click)="apagar(m)">🗑️</button>
+            }
           </div>
-          <p class="chat-texto">{{ m.aTexto }}</p>
+
+          <p class="chat-linha">
+            <span class="chat-time">{{ hora(m.aCriadoEm) }}</span>
+            <span class="chat-user"
+                  [class.chat-user-admin]="m.aAutorAdmin"
+                  [style.color]="m.aAutorAdmin ? null : corUsuario(m.aApelido)">{{ m.aApelido }}</span>@if (m.aAutorAdmin) {<span class="chat-badge-admin">ADMIN</span>}<span class="chat-sep" aria-hidden="true">:</span><span class="chat-texto">{{ m.aTexto }}</span>
+          </p>
         </div>
       }
     }
@@ -102,8 +105,11 @@
   } @else if (auth.isAuthenticated()) {
     <form class="chat-form" (ngSubmit)="enviar()">
       <input type="text" name="mensagem" maxlength="300" autocomplete="off"
-             [(ngModel)]="rascunho" placeholder="Escreva uma mensagem…" />
-      <button type="submit" [disabled]="!rascunho().trim() || chat.enviando()">Enviar</button>
+             [(ngModel)]="rascunho" placeholder="Enviar mensagem" />
+      <button type="submit" title="Enviar mensagem" aria-label="Enviar mensagem"
+              [disabled]="!rascunho().trim() || chat.enviando()">
+        <span aria-hidden="true">➤</span>
+      </button>
     </form>
   } @else {
     <div class="chat-auth">

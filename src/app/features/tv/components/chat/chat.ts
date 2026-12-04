@@ -194,4 +194,22 @@ export class TvChatComponent implements OnInit {
       return '';
     }
   }
+
+  /** Cores fixas de apelido, como no chat da Twitch: o mesmo nome recebe
+   *  sempre a mesma cor. Mensagens de admin não usam esta paleta. */
+  private static readonly CORES_USUARIO = [
+    '#ff7b72', '#79c0ff', '#d2a8ff', '#7ee787',
+    '#ffa657', '#f778ba', '#a5d6ff', '#ffd33d',
+  ];
+
+  corUsuario(nome: string): string {
+    const texto = (nome ?? '').trim().toLowerCase();
+    if (!texto) return TvChatComponent.CORES_USUARIO[0];
+
+    let hash = 0;
+    for (let i = 0; i < texto.length; i++) {
+      hash = (hash * 31 + texto.charCodeAt(i)) >>> 0;
+    }
+    return TvChatComponent.CORES_USUARIO[hash % TvChatComponent.CORES_USUARIO.length];
+  }
 }
