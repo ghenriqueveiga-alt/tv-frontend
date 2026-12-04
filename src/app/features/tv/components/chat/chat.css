@@ -309,16 +309,9 @@
 
 .chat-time {
   margin-right: 0.4rem;
-  font-size: 0.62rem;
+  font-size: 0.66rem;
   font-variant-numeric: tabular-nums;
-  color: #6f6f7b;
-  opacity: 0;
-  transition: opacity 120ms ease;
-}
-
-.chat-msg:hover .chat-time,
-.chat-msg:focus-within .chat-time {
-  opacity: 1;
+  color: #b6b6c1;
 }
 
 .chat-user {
@@ -387,9 +380,6 @@
   .chat-msg-acoes {
     opacity: 1;
     pointer-events: auto;
-  }
-  .chat-time {
-    opacity: 1;
   }
   /* No toque as ações ficam fixas à direita: reserva espaço para não cobrir
      o texto, mas só para o admin (que é quem vê esses botões). */
