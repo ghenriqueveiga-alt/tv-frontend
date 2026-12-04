@@ -78,7 +78,16 @@
                       [attr.aria-label]="m.aBanido ? 'Desbanir esta conta do chat' : 'Banir esta conta do chat'"
                       [disabled]="chat.banindoMensagemId() === m.aId || !!chat.banindoUuid()"
                       (click)="alternarBanimentoMensagem(m)">
-                {{ m.aBanido ? 'Desbanir' : 'Banir' }}
+                @if (m.aBanido) {
+                  <svg class="chat-banir-icone" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                    <path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z" />
+                  </svg>
+                } @else {
+                  <svg class="chat-banir-icone" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                    <path d="M7.3 2h9.4L22 7.3v9.4L16.7 22H7.3L2 16.7V7.3L7.3 2z" />
+                    <rect x="7" y="10.6" width="10" height="2.8" rx="0.6" fill="#fff" />
+                  </svg>
+                }
               </button>
             }
             @if (auth.isAdmin() && !m.aApagada && !m.aAutorAdmin) {
@@ -168,10 +177,21 @@
                 }
               </span>
               @if (!presenca.aAdmin) {
-                <button type="button" class="chat-banidos-acao"
+                <button type="button" class="chat-banidos-acao chat-banidos-acao-icone"
+                        [title]="estaBanido(presenca.aUsuarioUuid) ? 'Desbanir esta conta do chat' : 'Banir esta conta do chat'"
+                        [attr.aria-label]="estaBanido(presenca.aUsuarioUuid) ? 'Desbanir esta conta do chat' : 'Banir esta conta do chat'"
                         [disabled]="chat.banindoUuid() === presenca.aUsuarioUuid"
                         (click)="alternarBanimentoPresenca(presenca)">
-                  {{ estaBanido(presenca.aUsuarioUuid) ? 'Desbanir' : 'Banir' }}
+                  @if (estaBanido(presenca.aUsuarioUuid)) {
+                    <svg class="chat-banir-icone" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                      <path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z" />
+                    </svg>
+                  } @else {
+                    <svg class="chat-banir-icone" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                      <path d="M7.3 2h9.4L22 7.3v9.4L16.7 22H7.3L2 16.7V7.3L7.3 2z" />
+                      <rect x="7" y="10.6" width="10" height="2.8" rx="0.6" fill="#fff" />
+                    </svg>
+                  }
                 </button>
               }
             </div>
@@ -219,10 +239,21 @@
                 <small>{{ conta.login }}</small>
               </span>
               @if (podeBanirConta(conta)) {
-                <button type="button" class="chat-banidos-acao"
+                <button type="button" class="chat-banidos-acao chat-banidos-acao-icone"
+                        [title]="estaBanido(conta.uuid) ? 'Desbanir esta conta do chat' : 'Banir esta conta do chat'"
+                        [attr.aria-label]="estaBanido(conta.uuid) ? 'Desbanir esta conta do chat' : 'Banir esta conta do chat'"
                         [disabled]="chat.banindoUuid() === conta.uuid"
                         (click)="alternarBanimento(conta)">
-                  {{ estaBanido(conta.uuid) ? 'Desbanir' : 'Banir' }}
+                  @if (estaBanido(conta.uuid)) {
+                    <svg class="chat-banir-icone" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                      <path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z" />
+                    </svg>
+                  } @else {
+                    <svg class="chat-banir-icone" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                      <path d="M7.3 2h9.4L22 7.3v9.4L16.7 22H7.3L2 16.7V7.3L7.3 2z" />
+                      <rect x="7" y="10.6" width="10" height="2.8" rx="0.6" fill="#fff" />
+                    </svg>
+                  }
                 </button>
               }
             </div>

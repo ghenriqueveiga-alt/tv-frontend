@@ -701,4 +701,19 @@
   vertical-align: middle;
 }
 
+/* Ícones dos botões de banir/desbanir. */
+.chat-banir-icone {
+  display: block;
+  width: 0.82rem;
+  height: 0.82rem;
+  fill: currentColor;
+}
+
+.chat-banidos-acao-icone {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.3rem 0.45rem;
+}
+
 
