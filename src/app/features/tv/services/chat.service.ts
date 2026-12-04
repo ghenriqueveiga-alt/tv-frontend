@@ -405,7 +405,7 @@ export class ChatService implements OnDestroy {
       error: (err: HttpErrorResponse) => {
         this.erro.set(err.status === 401 || err.status === 403
           ? 'Sua conta não tem permissão para apagar mensagens.'
-          : 'Não foi possível apagar a mensagem. Tente novamente.');
+          : this.mensagemErro(err, 'Não foi possível apagar a mensagem. Tente novamente.'));
         this.apagando.set(false);
       },
     });
@@ -446,8 +446,15 @@ export class ChatService implements OnDestroy {
         if (sala !== this.sala()) return;
         const lista = res?.aMensagens ?? [];
         this.adicionar(lista);
-        if (detectarLimpeza && lista.length === 0
-          && this.faseLimpeza() === 'normal' && this.mensagens().length > 0) {
+        // O "Limpar" preserva as mensagens de admin, então a lista pode não vir
+        // vazia. Abaixo de 100 itens o servidor devolve o histórico completo:
+        // qualquer mensagem local de usuário ausente foi apagada pela limpeza.
+        // Com exatamente 100 pode ser apenas corte da paginação e não decide.
+        const idsNoServidor = new Set(lista.map(m => m.aId));
+        const sumiuMensagemDeUsuario = this.mensagens()
+          .some(m => !m.aAutorAdmin && !idsNoServidor.has(m.aId));
+        if (detectarLimpeza && this.faseLimpeza() === 'normal' && this.mensagens().length > 0
+          && (lista.length === 0 || (lista.length < 100 && sumiuMensagemDeUsuario))) {
           this.aplicarLimpeza(Date.now());
         }
       },
@@ -519,15 +526,16 @@ export class ChatService implements OnDestroy {
     // Durante a transição as mensagens ficam guardadas para aparecerem depois.
     if (this.faseLimpeza() !== 'normal') {
       for (const m of daSala) {
-        if (m?.aId && m.aCriadoEm > this.limpoEm) this.mensagensPendentes.push(m);
+        if (m?.aId && (m.aCriadoEm > this.limpoEm || m.aAutorAdmin)) this.mensagensPendentes.push(m);
       }
       return;
     }
 
     const porId = new Map(this.mensagens().map(m => [m.aId, m]));
     for (const m of daSala) {
-      // Depois de uma limpeza, ignorar mensagens salvas antes dela.
-      if (m?.aId && m.aCriadoEm > this.limpoEm) porId.set(m.aId, m);
+      // Depois de uma limpeza, ignorar mensagens salvas antes dela — exceto as
+      // dos administradores, que o servidor preserva permanentemente.
+      if (m?.aId && (m.aCriadoEm > this.limpoEm || m.aAutorAdmin)) porId.set(m.aId, m);
     }
     const todas = [...porId.values()].sort((a, b) => a.aId - b.aId);
     this.mensagens.set(todas.slice(-LIMITE_LOCAL));

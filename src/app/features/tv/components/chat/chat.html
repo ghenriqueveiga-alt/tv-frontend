@@ -80,7 +80,7 @@
             <span class="chat-user">{{ m.aApelido }}</span>
             <span class="chat-meta-dir">
               <span class="chat-time">{{ hora(m.aCriadoEm) }}</span>
-              @if (auth.isAdmin() && !m.aApagada) {
+              @if (auth.isAdmin() && !m.aApagada && !m.aAutorAdmin) {
                 <button type="button" class="chat-apagar" title="Apagar mensagem"
                         aria-label="Apagar mensagem" [disabled]="chat.apagando()"
                         (click)="apagar(m)">🗑️</button>

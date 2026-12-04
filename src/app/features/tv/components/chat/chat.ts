@@ -83,9 +83,10 @@ export class TvChatComponent implements OnInit {
     this.rascunho.set('');
   }
 
-  /** Botão de moderação: aparece só para admin e só em mensagem não apagada. */
+  /** Botão de moderação: aparece só para admin, em mensagem não apagada e que
+   *  não seja de outro administrador (mensagens de admin são permanentes). */
   apagar(mensagem: ChatMensagem): void {
-    if (!this.auth.isAdmin() || mensagem.aApagada) return;
+    if (!this.auth.isAdmin() || mensagem.aApagada || mensagem.aAutorAdmin) return;
     this.chat.apagar(mensagem.aId);
   }
 
