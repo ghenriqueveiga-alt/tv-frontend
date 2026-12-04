@@ -323,18 +323,22 @@
   color: #ff4b47;
 }
 
-.chat-badge-admin {
-  display: inline-block;
-  margin-left: 0.3rem;
-  padding: 0 0.3rem;
-  border-radius: 0.2rem;
-  background: var(--chat-accent);
-  color: #fff;
-  font-size: 0.52rem;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  line-height: 1.35;
-  vertical-align: baseline;
+/* Ícone de administrador (coroa) à esquerda do apelido. */
+.chat-admin-icone {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 0.78rem;
+  height: 0.78rem;
+  margin-right: 0.18rem;
+  color: #ffd33d;
+  vertical-align: -0.08rem;
+}
+
+.chat-admin-icone svg {
+  width: 100%;
+  height: 100%;
+  fill: currentColor;
 }
 
 .chat-sep {
@@ -697,8 +701,4 @@
   vertical-align: middle;
 }
 
-.chat-conectados-admin {
-  color: #ffd33d !important;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-}
+

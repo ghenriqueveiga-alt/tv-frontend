@@ -90,9 +90,16 @@
 
           <p class="chat-linha">
             <span class="chat-time">{{ hora(m.aCriadoEm) }}</span>
+            @if (m.aAutorAdmin) {
+              <span class="chat-admin-icone" role="img" aria-label="Administrador" title="Administrador">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                  <path d="M4 18h16l1-11-5.5 4L12 4 8.5 11 3 7l1 11z" />
+                </svg>
+              </span>
+            }
             <span class="chat-user"
                   [class.chat-user-admin]="m.aAutorAdmin"
-                  [style.color]="m.aAutorAdmin ? null : corUsuario(m.aApelido)">{{ m.aApelido }}</span>@if (m.aAutorAdmin) {<span class="chat-badge-admin">ADMIN</span>}<span class="chat-sep" aria-hidden="true">:</span><span class="chat-texto">{{ m.aTexto }}</span>
+                  [style.color]="m.aAutorAdmin ? null : corUsuario(m.aApelido)">{{ m.aApelido }}</span><span class="chat-sep" aria-hidden="true">:</span><span class="chat-texto">{{ m.aTexto }}</span>
           </p>
         </div>
       }
@@ -146,10 +153,17 @@
           @for (presenca of chat.presencas(); track presenca.aUsuarioUuid) {
             <div class="chat-banidos-item" [class.chat-banidos-item-banido]="estaBanido(presenca.aUsuarioUuid)">
               <span class="chat-banidos-dados">
-                <strong><span class="chat-conectados-dot" aria-hidden="true"></span>{{ presenca.aApelido }}</strong>
-                @if (presenca.aAdmin) {
-                  <small class="chat-conectados-admin">ADMIN</small>
-                } @else {
+                <strong>
+                  @if (presenca.aAdmin) {
+                    <span class="chat-admin-icone" role="img" aria-label="Administrador" title="Administrador">
+                      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                        <path d="M4 18h16l1-11-5.5 4L12 4 8.5 11 3 7l1 11z" />
+                      </svg>
+                    </span>
+                  }
+                  <span class="chat-conectados-dot" aria-hidden="true"></span>{{ presenca.aApelido }}
+                </strong>
+                @if (!presenca.aAdmin) {
                   <small>no chat</small>
                 }
               </span>
