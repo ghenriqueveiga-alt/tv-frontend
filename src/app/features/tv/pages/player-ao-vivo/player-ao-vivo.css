@@ -1,5 +1,9 @@
 .tv-room {
   --tv-topbar-h: 3rem;
+  /* Ritmo vertical único entre os blocos da tela ao vivo. Fluido: acompanha
+     a altura da janela sem pular entre breakpoints (12px no mínimo, 24px no
+     máximo). Todos os vãos entre blocos usam este mesmo valor. */
+  --tv-block-gap: clamp(0.75rem, 2vh, 1.5rem);
   position: relative;
   min-height: 100vh;
   color: #fff;
@@ -146,7 +150,7 @@
   width: 100%;
   max-width: 1680px;
   margin: 0 auto;
-  padding: 1.5rem 2rem 0;
+  padding: var(--tv-block-gap) 2rem 0;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -163,10 +167,8 @@
   z-index: 1;
   width: 100%;
   margin: 0 auto;
-  /* Distância entre o fim do chat e o card "Sobre o programa": escala com a
-     altura da janela (1vh), com piso de 6px e teto de 16px — mais enxuto que
-     os 20px/8px fixos de antes, sem quebra brusca entre breakpoints. */
-  padding: clamp(0.375rem, 1vh, 1rem) 0 0;
+  /* Mesmo vão usado entre todos os blocos da página. */
+  padding: var(--tv-block-gap) 0 0;
 }
 
 /* ============ TV SET ============ */
@@ -290,8 +292,9 @@ app-tv-chat.chat-mobile { display: none; }
   app-tv-chat.chat-mobile {
     display: block;
     width: 100%;
-    height: 17rem;
-    margin-top: 0.75rem;
+    /* Altura também fluida: acompanha a janela em vez de um bloco fixo. */
+    height: clamp(15rem, 40vh, 24rem);
+    margin-top: var(--tv-block-gap);
   }
 }
 
@@ -315,18 +318,18 @@ app-tv-chat.chat-mobile { display: none; }
    desconta só o padding superior do palco (1.5rem), cabendo inteiro na janela. */
 @media (min-width: 901px) {
   .tv-room:not(.tile-mode) .tv-set:has(.qr-rail) {
-    /* 1.5rem em cima (padding do palco) + 1.5rem embaixo (margin da EPG). */
+    /* Vão acima (padding do palco) + vão abaixo (margin da EPG). */
     height: 100vh;
-    height: calc(var(--tv-viewport-height, 100dvh) - 3rem - var(--tv-topbar-h));
+    height: calc(var(--tv-viewport-height, 100dvh) - var(--tv-topbar-h) - (2 * var(--tv-block-gap)));
   }
   .tv-room:not(.tile-mode) .tv-set:has(.qr-rail) .tv-screen {
     align-self: stretch;
     aspect-ratio: auto;
     height: 100%;
   }
-  /* Margem inferior do bloco = margem superior (1.5rem). */
+  /* Mesmo vão da margem superior do palco. */
   .tv-room:not(.tile-mode):has(.qr-rail) .epg-bar {
-    margin-top: 1.5rem;
+    margin-top: var(--tv-block-gap);
   }
 }
 
@@ -614,8 +617,8 @@ app-tv-chat.chat-mobile { display: none; }
   display: grid;
   /* "Agora" à esquerda e "A seguir" à direita, com a mesma largura. */
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.875rem;
-  margin-top: 1rem;
+  gap: var(--tv-block-gap);
+  margin-top: var(--tv-block-gap);
   margin-bottom: 0;
   flex-shrink: 0;
 }
@@ -655,8 +658,13 @@ app-tv-chat.chat-mobile { display: none; }
   width: 100%;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 1.25rem;
+  gap: var(--tv-block-gap);
   margin-top: 0;
+}
+
+/* A coluna lateral usa o mesmo vão vertical do restante da página. */
+.tv-info-grid > aside {
+  gap: var(--tv-block-gap);
 }
 
 @media (min-width: 1024px) {
@@ -888,7 +896,7 @@ app-tv-chat.chat-mobile { display: none; }
   .tv-room { padding-bottom: 0.5rem; }
   .tv-topbar { padding: 0 0.75rem; }
   .tv-user-dropdown { width: 13rem; }
-  .tv-stage { padding: 0.5rem 0.5rem 0; }
+  .tv-stage { padding: var(--tv-block-gap) 0.5rem 0; }
   .tv-set {
     padding: 0.5rem;
     border-radius: 1rem;
@@ -900,11 +908,11 @@ app-tv-chat.chat-mobile { display: none; }
   }
   .tv-bezel-top { padding: 0.2rem 0; }
   .tv-bezel-bottom { padding: 0.2rem 0; }
-  .tv-info-grid { gap: 0.75rem; }
-  .tv-info-aside { gap: 0.5rem; }
+  .tv-info-grid { gap: var(--tv-block-gap); }
+  .tv-info-aside { gap: var(--tv-block-gap); }
   .info-card { padding: 0.875rem 1rem; border-radius: 0.625rem; }
   .info-title { font-size: 0.6rem; margin-bottom: 0.5rem; }
-  .epg-bar { gap: 0.5rem; margin-top: 0.5rem; margin-bottom: 0; }
+  .epg-bar { gap: var(--tv-block-gap); margin-top: var(--tv-block-gap); margin-bottom: 0; }
   .epg-card { padding: 0.5rem 0.75rem; border-radius: 0.625rem; }
   .live-controls { padding: 0.375rem 0.5rem; }
   .live-volume { width: 3rem; }
