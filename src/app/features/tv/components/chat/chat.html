@@ -20,6 +20,8 @@
         <span class="chat-usuario chat-usuario-fixo" title="Visitante">Visitante</span>
       }
       @if (auth.isAdmin()) {
+        <button type="button" class="chat-icone chat-conectados" title="Ver usuários conectados nesta sala"
+                aria-label="Ver usuários conectados nesta sala" (click)="abrirPresenca()">👥</button>
         <button type="button" class="chat-icone chat-limpar" title="Limpar as mensagens desta sala"
                 aria-label="Limpar as mensagens desta sala" [disabled]="chat.limpando()"
                 (click)="limpar()">🧹</button>
@@ -119,6 +121,52 @@
       <div class="chat-auth-acoes">
         <button type="button" class="chat-auth-btn" (click)="abrirAuth('login')">Entrar</button>
         <button type="button" class="chat-auth-btn chat-criar-conta" (click)="abrirAuth('register')">Criar conta</button>
+      </div>
+    </div>
+  }
+
+  @if (painelPresenca() && auth.isAdmin()) {
+    <div class="chat-banidos-overlay" (click)="fecharPresenca()">
+      <div class="chat-banidos-card" role="dialog" aria-modal="true"
+           aria-label="Usuários conectados no chat" (click)="$event.stopPropagation()">
+        <header class="chat-banidos-head">
+          <strong>Conectados nesta sala ({{ chat.presencas().length }})</strong>
+          <button type="button" class="chat-banidos-fechar" aria-label="Fechar"
+                  (click)="fecharPresenca()">×</button>
+        </header>
+
+        @if (chat.erroPresenca()) {
+          <p class="chat-banidos-erro" role="alert">{{ chat.erroPresenca() }}</p>
+        }
+
+        <div class="chat-banidos-lista">
+          @if (chat.carregandoPresenca() && !chat.presencas().length) {
+            <p class="chat-banidos-vazio">Carregando conectados…</p>
+          }
+          @for (presenca of chat.presencas(); track presenca.aUsuarioUuid) {
+            <div class="chat-banidos-item" [class.chat-banidos-item-banido]="estaBanido(presenca.aUsuarioUuid)">
+              <span class="chat-banidos-dados">
+                <strong><span class="chat-conectados-dot" aria-hidden="true"></span>{{ presenca.aApelido }}</strong>
+                @if (presenca.aAdmin) {
+                  <small class="chat-conectados-admin">ADMIN</small>
+                } @else {
+                  <small>no chat</small>
+                }
+              </span>
+              @if (!presenca.aAdmin) {
+                <button type="button" class="chat-banidos-acao"
+                        [disabled]="chat.banindoUuid() === presenca.aUsuarioUuid"
+                        (click)="alternarBanimentoPresenca(presenca)">
+                  {{ estaBanido(presenca.aUsuarioUuid) ? 'Desbanir' : 'Banir' }}
+                </button>
+              }
+            </div>
+          } @empty {
+            @if (!chat.carregandoPresenca()) {
+              <p class="chat-banidos-vazio">Ninguém conectado nesta sala.</p>
+            }
+          }
+        </div>
       </div>
     </div>
   }

@@ -3,7 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AuthService } from '../../../../core/services/auth.service';
 import { AuthModalMode, AuthModalService } from '../../../../core/services/auth-modal.service';
-import { APELIDO_MAX, CHAT_SALA_GERAL, ChatMensagem, ChatService } from '../../services/chat.service';
+import { APELIDO_MAX, CHAT_SALA_GERAL, ChatMensagem, ChatPresenca, ChatService } from '../../services/chat.service';
 import { Usuario, UsuarioService } from '../../../../core/services/usuario.service';
 
 @Component({
@@ -33,6 +33,8 @@ export class TvChatComponent implements OnInit {
 
   /** Painel de banimentos do admin, dentro do próprio chat. */
   readonly painelBanimentos = signal(false);
+  /** Painel de usuários conectados na sala (admin). */
+  readonly painelPresenca = signal(false);
   readonly buscaBanimentos = signal('');
   readonly contasBanimento = signal<Usuario[]>([]);
   readonly carregandoContas = signal(false);
@@ -61,9 +63,12 @@ export class TvChatComponent implements OnInit {
       if (this.auth.isAuthenticated()) {
         this.chat.carregarApelido();
         this.chat.carregarStatus();
+        this.chat.registrarPresenca();
       } else {
         this.chat.limparApelido();
         this.chat.limparStatus();
+        this.painelPresenca.set(false);
+        this.chat.fecharPresenca();
       }
     });
   }
@@ -106,6 +111,7 @@ export class TvChatComponent implements OnInit {
 
   abrirBanimentos(): void {
     if (!this.auth.isAdmin()) return;
+    this.fecharPresenca();
     this.painelBanimentos.set(true);
     this.chat.carregarBanimentos();
     this.buscarContas();
@@ -114,6 +120,27 @@ export class TvChatComponent implements OnInit {
   fecharBanimentos(): void {
     this.painelBanimentos.set(false);
     this.erroContas.set('');
+  }
+
+  /** Painel de conectados: lista viva da sala, atualizada pelo polling. */
+  abrirPresenca(): void {
+    if (!this.auth.isAdmin()) return;
+    this.fecharBanimentos();
+    this.painelPresenca.set(true);
+    this.chat.abrirPresenca();
+  }
+
+  fecharPresenca(): void {
+    this.painelPresenca.set(false);
+    this.chat.fecharPresenca();
+  }
+
+  /** Banir/desbanir direto pela lista de conectados (admins não são banidos). */
+  alternarBanimentoPresenca(presenca: ChatPresenca): void {
+    if (!this.auth.isAdmin() || presenca.aAdmin || !presenca.aUsuarioUuid) return;
+    if (this.chat.banindoUuid()) return;
+    if (this.estaBanido(presenca.aUsuarioUuid)) this.chat.desbanir(presenca.aUsuarioUuid);
+    else this.chat.banir(presenca.aUsuarioUuid);
   }
 
   /** Busca contas no Keycloak para permitir banir também quem nunca escreveu. */

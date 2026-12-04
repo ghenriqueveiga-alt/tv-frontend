@@ -51,6 +51,19 @@ interface ChatStatus {
   aBanido: boolean;
 }
 
+/** Conta conectada à sala; identidade e papel vêm do servidor. */
+export interface ChatPresenca {
+  aUsuarioUuid: string;
+  aApelido: string;
+  aAdmin: boolean;
+  /** epoch millis do último heartbeat recebido pelo servidor. */
+  aVistoEm: number;
+}
+
+interface ChatPresencaLista {
+  aConectados: ChatPresenca[];
+}
+
 interface ChatBanimentoResultado {
   aSala: string;
   aUsuarioUuid: string;
@@ -117,6 +130,13 @@ export class ChatService implements OnDestroy {
   readonly banindoMensagemId = signal<number | null>(null);
   readonly erroBanimentos = signal('');
 
+  /** Usuários conectados na sala (painel do admin). */
+  readonly presencas = signal<ChatPresenca[]>([]);
+  readonly carregandoPresenca = signal(false);
+  readonly erroPresenca = signal('');
+  /** Enquanto o painel está aberto, a lista é atualizada junto do polling. */
+  readonly presencaAtiva = signal(false);
+
   private pollTimer: ReturnType<typeof setInterval> | null = null;
   private iniciado = false;
   /** Cada tick rebusca o histórico; a cada N ticks atualiza status/banimentos. */
@@ -128,6 +148,7 @@ export class ChatService implements OnDestroy {
   private apelidoEmCarga = false;
   private statusCarregado = false;
   private statusEmCarga = false;
+  private presencaEmCarga = false;
   /** Descarta respostas de apelido que voltam depois de logout ou troca. */
   private apelidoVersao = 0;
   private limpezaTimers: ReturnType<typeof setTimeout>[] = [];
@@ -148,9 +169,13 @@ export class ChatService implements OnDestroy {
     this.mensagensPendentes = [];
     this.faseLimpeza.set('normal');
     this.erro.set('');
+    this.presencas.set([]);
+    this.erroPresenca.set('');
     this.cancelarTimersLimpeza();
     this.carregarHistorico();
     this.conectar();
+    // A conta logada já entra na lista de conectados da nova sala.
+    this.registrarPresenca();
   }
 
   /** Para o polling da sala atual (também usado no destroy do singleton). */
@@ -269,6 +294,54 @@ export class ChatService implements OnDestroy {
     this.statusEmCarga = false;
   }
 
+  /** Heartbeat: anuncia a conta logada na sala atual. Silencioso de propósito;
+   *  uma falha de rede só faz o usuário sumir da lista depois do TTL. */
+  registrarPresenca(): void {
+    if (!this.auth.isAuthenticated()) return;
+    this.http.post<void>(`${this.baseUrl}/presenca`, { aSala: this.sala() })
+      .subscribe({ error: () => { } });
+  }
+
+  /** Abre o painel de conectados (admin) e busca a lista da sala. */
+  abrirPresenca(): void {
+    if (!this.auth.isAdmin()) return;
+    this.presencaAtiva.set(true);
+    this.carregarPresenca();
+  }
+
+  /** Fecha o painel e descarta a lista; o heartbeat continua normal. */
+  fecharPresenca(): void {
+    this.presencaAtiva.set(false);
+    this.presencaEmCarga = false;
+    this.presencas.set([]);
+    this.carregandoPresenca.set(false);
+    this.erroPresenca.set('');
+  }
+
+  /** Lista de conectados (admin). `silencioso` mantém a lista anterior em caso
+   *  de erro no polling, sem piscar mensagem para quem está vendo o painel. */
+  carregarPresenca(silencioso = false): void {
+    if (!this.auth.isAdmin() || this.presencaEmCarga) return;
+    this.presencaEmCarga = true;
+    this.carregandoPresenca.set(true);
+    if (!silencioso) this.erroPresenca.set('');
+
+    const sala = this.sala();
+    this.http.get<ChatPresencaLista>(`${this.baseUrl}/presenca`, { params: { sala } }).subscribe({
+      next: (res) => {
+        // Resposta antiga não pode sobrescrever a lista de outra linha.
+        if (sala === this.sala()) this.presencas.set(res?.aConectados ?? []);
+        this.presencaEmCarga = false;
+        this.carregandoPresenca.set(false);
+      },
+      error: () => {
+        this.presencaEmCarga = false;
+        this.carregandoPresenca.set(false);
+        if (!silencioso) this.erroPresenca.set('Não foi possível carregar os usuários conectados.');
+      },
+    });
+  }
+
   /** Lista de banidos para o painel do admin. `silencioso` evita mostrar erro
    *  para espectadores comuns quando o SSE dispara uma mudança. */
   carregarBanimentos(silencioso = false): void {
@@ -358,6 +431,7 @@ export class ChatService implements OnDestroy {
     // A resposta pode chegar depois de uma troca de sala: nunca mistura linhas.
     if (!res?.aSala || res.aSala === this.sala()) this.adicionar(res?.aMensagens ?? []);
     this.carregarBanimentos(true);
+    if (this.presencaAtiva()) this.carregarPresenca(true);
   }
 
   private mensagemErro(err: HttpErrorResponse, fallback: string): string {
@@ -472,6 +546,11 @@ export class ChatService implements OnDestroy {
   private sincronizar(): void {
     this.carregarHistorico(true);
     this.pollTick++;
+    // Heartbeat de presença a cada ~15s (6 ticks). O servidor mantém a conta
+    // na lista por 45s, então duas batidas perdidas ainda não a removem.
+    if (this.pollTick % 6 === 0) this.registrarPresenca();
+    // Painel de conectados aberto: atualiza junto do polling, por sala.
+    if (this.presencaAtiva()) this.carregarPresenca(true);
     // A cada ~30s: status de banimento (a conta pode ter sido banida) e, para
     // admin, a lista de banidos. Sem SSE, ninguém avisa "na hora".
     if (this.pollTick % 12 === 0) {

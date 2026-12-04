@@ -684,3 +684,21 @@
 .chat-banidos-erro {
   color: #ff9b98;
 }
+
+/* ============ Usuários conectados ============ */
+.chat-conectados-dot {
+  display: inline-block;
+  width: 0.38rem;
+  height: 0.38rem;
+  margin-right: 0.35rem;
+  border-radius: 50%;
+  background: #3fd47c;
+  box-shadow: 0 0 5px rgba(63, 212, 124, 0.7);
+  vertical-align: middle;
+}
+
+.chat-conectados-admin {
+  color: #ffd33d !important;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
