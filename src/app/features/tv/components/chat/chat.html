@@ -50,6 +50,7 @@
 
   <div #lista class="chat-lista" role="log" aria-live="polite"
        [class.chat-lista-saindo]="chat.faseLimpeza() === 'saindo'">
+    <div class="chat-lista-conteudo">
     @if (chat.faseLimpeza() === 'aviso' || chat.faseLimpeza() === 'saindo-aviso') {
       <p class="chat-aviso-limpeza"
          [class.chat-aviso-limpeza-saindo]="chat.faseLimpeza() === 'saindo-aviso'">
@@ -94,6 +95,7 @@
         </div>
       }
     }
+    </div>
   </div>
 
   @if (chat.erro()) {

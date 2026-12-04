@@ -257,12 +257,19 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 0.35rem 0.4rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.05rem;
   scrollbar-width: thin;
   scrollbar-color: #4a4a55 transparent;
   transition: opacity 260ms ease, transform 260ms ease;
+}
+
+/* Ancora as mensagens no rodapé, como na Twitch: com pouco histórico o
+   conteúdo fica embaixo; quando enche, o bloco cresce e rola normalmente. */
+.chat-lista-conteudo {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 0.05rem;
+  min-height: 100%;
 }
 
 .chat-lista::-webkit-scrollbar {
