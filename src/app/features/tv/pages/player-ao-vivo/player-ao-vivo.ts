@@ -336,6 +336,8 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
   private arquivoAtual: number | null = null;
   /** Segundos cortados no servidor (`inicio`): o <video> conta a partir de 0. */
   private streamOffset = 0;
+  /** Contador que força uma URL nova ao reabrir o stream transcodificado. */
+  private _streamNonce = 0;
 
   /** Qualidade global mudou: remonta a URL do vídeo sem recarregar a página. */
   private readonly _qualidadeObserver = effect(() => {
@@ -1401,7 +1403,11 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
 
     this.videoLoading.set(true);
     this.videoError.set(null);
-    this.videoUrl.set(this.playerService.streamUrl(arquivoId, seek));
+    const url = this.playerService.streamUrl(arquivoId, seek);
+    // No mp4 fragmentado ao vivo o servidor não aceita Range: o nonce garante
+    // uma conexão nova mesmo quando o `inicio` recalculado cai no mesmo
+    // segundo (senão o Angular não trocaria a src e o vídeo ficaria no erro).
+    this.videoUrl.set(this.usaStreamTranscodificado() ? `${url}&_r=${++this._streamNonce}` : url);
   }
 
   /** Converte posição absoluta da grade para o `currentTime` do stream atual. */
@@ -1538,10 +1544,14 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
   /** Buffer pronto: esconde o overlay de "sintonizando" sobre o vídeo. */
   onVideoCanPlay(): void {
     this.videoLoading.set(false);
+    // A reprodução voltou: some com qualquer mensagem de erro anterior para
+    // ela não ficar presa na tela depois de uma recuperação bem-sucedida.
+    this.videoError.set(null);
   }
 
   onVideoLoaded(): void {
     this.videoLoading.set(false);
+    this.videoError.set(null);
     const video = this.videoRef?.nativeElement;
     if (!video) return;
     if (this._suppressAutoPlay || this.videoEnded()) {
@@ -1644,15 +1654,32 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
     if (playing) this.syncToEdge();
   }
 
+  /** O player está usando a variante transcodificada (mp4 fragmentado ao vivo)? */
+  private usaStreamTranscodificado(): boolean {
+    const config = this.playerQuality.config();
+    return config.aAltura != null && config.aBitrate != null;
+  }
+
   onVideoError(): void {
     if (!this.videoUrl() || this.videoEnded()) return;
     const code = this.videoRef?.nativeElement?.error?.code;
     const textos: Record<number, string> = {
-      1: 'carregamento interrompido',
       2: 'falha de rede ao baixar o vídeo',
-      3: 'o aparelho não conseguiu decodificar o vídeo',
       4: 'formato de vídeo não suportado',
     };
+
+    // Códigos 1 (abortado) e 3 (decodificação) são, na prática, transitórios
+    // num stream ao vivo: troca de fragmento, seek ou recarga do ffmpeg. Em
+    // vez de assustar com "o aparelho não conseguiu decodificar o vídeo" a
+    // cada oscilação, mostramos o overlay de carregamento e deixamos o
+    // watchdog/recoverPlayback reabrir o sinal na borda atual.
+    if (code === 1 || code === 3) {
+      this.videoError.set(null);
+      this.videoLoading.set(true);
+      this.recoverPlayback();
+      return;
+    }
+
     this.videoError.set(textos[code ?? 0] ?? 'erro ao carregar o vídeo');
     this.recoverPlayback();
   }
@@ -1724,12 +1751,31 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
       this.nextRecoverAt = agora + 5000;
     }
 
-    // Recarrega o MESMO arquivo apontando para a borda da grade: reaplicar o
-    // offset do bloco rebobinaria o vídeo para o começo dele.
-    this.recoverySeek = this.wallEdge();
     this.lastProgressAt = agora;
-    this.lastProgressPos = video.currentTime;
+    this.lastProgressPos = -1;
     this.lastBufferedEnd = 0;
+
+    // Variante transcodificada: é um mp4 fragmentado ao vivo, sem suporte a
+    // Range/seek. Recarregar a MESMA URL (com o `inicio` de quando sintonizou)
+    // e depois buscar a borda atual pedia um ponto fora do buffer — o Chrome
+    // respondia com MEDIA_ERR_DECODE em laço. Aqui reabrimos o stream com um
+    // `inicio` novo na borda atual: o ffmpeg recomeça do "agora" (timeline 0) e
+    // o player continua de onde a grade está, sem seek no elemento.
+    if (this.arquivoAtual != null && this.usaStreamTranscodificado()) {
+      this.seekSeconds.set(Math.max(0, Math.floor(this.wallEdge())));
+      this.recoverySeek = null;
+      this.initialLoadPending = false;
+      this.initialSeekOffset = 0;
+      this.videoError.set(null);
+      this.videoLoading.set(true);
+      this.setStreamUrl(this.arquivoAtual);
+      return;
+    }
+
+    // HD original: os byte ranges deixam buscar; recarrega o mesmo arquivo
+    // apontando para a borda da grade (reaplicar o offset do bloco rebobinaria
+    // o vídeo para o começo dele).
+    this.recoverySeek = this.wallEdge();
     try {
       video.load();
     } catch {}
