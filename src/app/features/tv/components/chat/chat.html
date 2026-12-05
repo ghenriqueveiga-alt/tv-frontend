@@ -223,6 +223,68 @@
     </div>
   }
 
+  @if (painelBanimentos() && auth.isAdmin()) {
+    <div class="chat-banidos-overlay" (click)="fecharBanimentos()">
+      <div class="chat-banidos-card" role="dialog" aria-modal="true"
+           aria-label="Banimentos do chat" (click)="$event.stopPropagation()">
+        <header class="chat-banidos-head">
+          <strong>Banimentos do chat</strong>
+          <button type="button" class="chat-banidos-fechar" aria-label="Fechar"
+                  (click)="fecharBanimentos()">×</button>
+        </header>
+
+        <form class="chat-banidos-busca" (ngSubmit)="buscarContas()">
+          <input type="text" name="buscaBanimento" [(ngModel)]="buscaBanimentos"
+                 autocomplete="off" placeholder="Buscar por nome ou login" />
+          <button type="submit">Buscar</button>
+        </form>
+
+        @if (chat.erroBanimentos()) {
+          <p class="chat-banidos-erro" role="alert">{{ chat.erroBanimentos() }}</p>
+        }
+        @if (erroContas()) {
+          <p class="chat-banidos-erro" role="alert">{{ erroContas() }}</p>
+        }
+
+        <div class="chat-banidos-lista">
+          @if (carregandoContas()) {
+            <p class="chat-banidos-vazio">Carregando contas…</p>
+          }
+          @for (conta of contasBanimento(); track conta.uuid) {
+            <div class="chat-banidos-item" [class.chat-banidos-item-banido]="estaBanido(conta.uuid)">
+              <span class="chat-banidos-dados">
+                <strong>{{ conta.nome || conta.login }}</strong>
+                <small>{{ conta.login }}</small>
+              </span>
+              @if (podeBanirConta(conta)) {
+                <button type="button" class="chat-banidos-acao chat-banidos-acao-icone"
+                        [title]="estaBanido(conta.uuid) ? 'Desbanir esta conta do chat' : 'Banir esta conta do chat'"
+                        [attr.aria-label]="estaBanido(conta.uuid) ? 'Desbanir esta conta do chat' : 'Banir esta conta do chat'"
+                        [disabled]="chat.banindoUuid() === conta.uuid"
+                        (click)="alternarBanimento(conta)">
+                  @if (estaBanido(conta.uuid)) {
+                    <svg class="chat-banir-icone" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                      <path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z" />
+                    </svg>
+                  } @else {
+                    <svg class="chat-banir-icone" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                      <path d="M7.3 2h9.4L22 7.3v9.4L16.7 22H7.3L2 16.7V7.3L7.3 2z" />
+                      <rect x="7" y="10.6" width="10" height="2.8" rx="0.6" fill="#fff" />
+                    </svg>
+                  }
+                </button>
+              }
+            </div>
+          } @empty {
+            @if (!carregandoContas()) {
+              <p class="chat-banidos-vazio">Nenhuma conta encontrada.</p>
+            }
+          }
+        </div>
+      </div>
+    </div>
+  }
+
   @if (auth.isAdmin() && (chat.carregandoOriginal() || chat.erroOriginal() || chat.original())) {
     <div class="chat-banidos-overlay" (click)="fecharOriginal()">
       <div class="chat-banidos-card chat-original-card" role="dialog" aria-modal="true"
