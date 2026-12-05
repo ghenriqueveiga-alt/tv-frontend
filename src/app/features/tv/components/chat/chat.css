@@ -167,7 +167,8 @@
 }
 
 .chat-banir,
-.chat-apagar {
+.chat-apagar,
+.chat-restaurar {
   background: rgba(255, 255, 255, 0.08);
   padding: 0 0.35rem;
   font-size: 0.72rem;
@@ -178,6 +179,13 @@
 .chat-banir:hover,
 .chat-apagar:hover {
   background: rgba(233, 25, 22, 0.35);
+  color: #fff;
+}
+
+/* Desfazer exclusão: ação positiva, por isso o verde no hover. */
+.chat-restaurar:hover,
+.chat-restaurar:focus-visible {
+  background: rgba(46, 160, 67, 0.4);
   color: #fff;
 }
 
@@ -740,8 +748,9 @@
   vertical-align: middle;
 }
 
-/* Ícones dos botões de banir/desbanir. */
-.chat-banir-icone {
+/* Ícones dos botões de banir/desbanir e de restaurar. */
+.chat-banir-icone,
+.chat-restaurar-icone {
   display: block;
   width: 0.82rem;
   height: 0.82rem;

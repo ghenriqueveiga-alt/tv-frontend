@@ -95,6 +95,12 @@ export class TvChatComponent implements OnInit {
     this.chat.apagar(mensagem.aId);
   }
 
+  /** Botão “desfazer”: devolve o texto original de uma mensagem apagada. */
+  restaurar(mensagem: ChatMensagem): void {
+    if (!this.auth.isAdmin() || !mensagem.aApagada) return;
+    this.chat.restaurar(mensagem.aId);
+  }
+
   /** Botão à esquerda do nome: alterna banimento da conta que escreveu. */
   alternarBanimentoMensagem(mensagem: ChatMensagem): void {
     if (!this.auth.isAdmin() || mensagem.aAutorAdmin

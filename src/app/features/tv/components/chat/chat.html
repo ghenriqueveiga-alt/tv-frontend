@@ -95,6 +95,16 @@
                       aria-label="Apagar mensagem" [disabled]="chat.apagando()"
                       (click)="apagar(m)">🗑️</button>
             }
+            @if (auth.isAdmin() && m.aApagada) {
+              <button type="button" class="chat-icone chat-restaurar"
+                      title="Desfazer exclusão e restaurar a mensagem"
+                      aria-label="Desfazer exclusão e restaurar a mensagem"
+                      [disabled]="chat.restaurando()" (click)="restaurar(m)">
+                <svg class="chat-restaurar-icone" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                  <path d="M12 5V1L7 6l5 5V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z" />
+                </svg>
+              </button>
+            }
           </div>
 
           <p class="chat-linha">

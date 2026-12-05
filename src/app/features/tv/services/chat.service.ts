@@ -112,6 +112,7 @@ export class ChatService implements OnDestroy {
   readonly conectado = signal(false);
   readonly enviando = signal(false);
   readonly apagando = signal(false);
+  readonly restaurando = signal(false);
   readonly limpando = signal(false);
   readonly faseLimpeza = signal<FaseLimpeza>('normal');
   readonly erro = signal('');
@@ -481,6 +482,25 @@ export class ChatService implements OnDestroy {
           ? 'Sua conta não tem permissão para apagar mensagens.'
           : this.mensagemErro(err, 'Não foi possível apagar a mensagem. Tente novamente.'));
         this.apagando.set(false);
+      },
+    });
+  }
+
+  /** Moderação (admin): desfaz a exclusão e devolve o texto original. */
+  restaurar(id: number): void {
+    if (!id || this.restaurando()) return;
+    this.restaurando.set(true);
+    this.erro.set('');
+    this.http.post<ChatMensagem>(`${this.baseUrl}/${id}/restaurar`, null).subscribe({
+      next: (m) => {
+        this.adicionar([m]);
+        this.restaurando.set(false);
+      },
+      error: (err: HttpErrorResponse) => {
+        this.erro.set(err.status === 401 || err.status === 403
+          ? 'Sua conta não tem permissão para restaurar mensagens.'
+          : this.mensagemErro(err, 'Não foi possível restaurar a mensagem. Tente novamente.'));
+        this.restaurando.set(false);
       },
     });
   }
