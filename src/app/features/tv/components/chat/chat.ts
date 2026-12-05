@@ -101,6 +101,16 @@ export class TvChatComponent implements OnInit {
     this.chat.restaurar(mensagem.aId);
   }
 
+  /** Botão “ver original”: abre o popup do admin sem restaurar a mensagem. */
+  verOriginal(mensagem: ChatMensagem): void {
+    if (!this.auth.isAdmin() || !mensagem.aApagada) return;
+    this.chat.verOriginal(mensagem.aId);
+  }
+
+  fecharOriginal(): void {
+    this.chat.fecharOriginal();
+  }
+
   /** Botão à esquerda do nome: alterna banimento da conta que escreveu. */
   alternarBanimentoMensagem(mensagem: ChatMensagem): void {
     if (!this.auth.isAdmin() || mensagem.aAutorAdmin

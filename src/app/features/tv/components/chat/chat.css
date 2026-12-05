@@ -168,7 +168,8 @@
 
 .chat-banir,
 .chat-apagar,
-.chat-restaurar {
+.chat-restaurar,
+.chat-original-ver {
   background: rgba(255, 255, 255, 0.08);
   padding: 0 0.35rem;
   font-size: 0.72rem;
@@ -186,6 +187,13 @@
 .chat-restaurar:hover,
 .chat-restaurar:focus-visible {
   background: rgba(46, 160, 67, 0.4);
+  color: #fff;
+}
+
+/* Ver o conteúdo apagado: ação de leitura, azul no hover. */
+.chat-original-ver:hover,
+.chat-original-ver:focus-visible {
+  background: rgba(96, 165, 250, 0.35);
   color: #fff;
 }
 
@@ -736,6 +744,39 @@
   color: #ff9b98;
 }
 
+/* ============ Popup da mensagem apagada (admin) ============ */
+.chat-original-card {
+  width: min(30rem, 100%);
+}
+
+.chat-original-autor {
+  margin: 0;
+  color: #9494a0;
+  font-size: 0.68rem;
+}
+
+.chat-original-texto {
+  margin: 0;
+  padding: 0.7rem 0.8rem;
+  max-height: 14rem;
+  overflow-y: auto;
+  background: #111114;
+  border: 1px solid #2c2c33;
+  border-radius: 0.4rem;
+  color: #f1f1f3;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.chat-original-aviso {
+  margin: 0;
+  color: #9494a0;
+  font-size: 0.64rem;
+  line-height: 1.4;
+}
+
 /* ============ Usuários conectados ============ */
 .chat-conectados-dot {
   display: inline-block;
@@ -748,9 +789,10 @@
   vertical-align: middle;
 }
 
-/* Ícones dos botões de banir/desbanir e de restaurar. */
+/* Ícones dos botões de banir/desbanir, restaurar e ver original. */
 .chat-banir-icone,
-.chat-restaurar-icone {
+.chat-restaurar-icone,
+.chat-original-icone {
   display: block;
   width: 0.82rem;
   height: 0.82rem;

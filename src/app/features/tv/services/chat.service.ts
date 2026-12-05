@@ -19,6 +19,13 @@ export interface ChatMensagem {
   aAutorAdmin: boolean;
 }
 
+/** Texto original de uma mensagem apagada; entregue somente ao admin. */
+export interface ChatMensagemOriginal {
+  aId: number;
+  aApelido: string;
+  aTextoOriginal: string;
+}
+
 interface ChatHistorico {
   aMensagens: ChatMensagem[];
 }
@@ -113,6 +120,10 @@ export class ChatService implements OnDestroy {
   readonly enviando = signal(false);
   readonly apagando = signal(false);
   readonly restaurando = signal(false);
+  /** Popup do admin com o texto original de uma mensagem apagada. */
+  readonly original = signal<ChatMensagemOriginal | null>(null);
+  readonly carregandoOriginal = signal(false);
+  readonly erroOriginal = signal('');
   readonly limpando = signal(false);
   readonly faseLimpeza = signal<FaseLimpeza>('normal');
   readonly erro = signal('');
@@ -152,6 +163,8 @@ export class ChatService implements OnDestroy {
   private presencaEmCarga = false;
   /** Descarta respostas de apelido que voltam depois de logout ou troca. */
   private apelidoVersao = 0;
+  /** Descarta respostas do popup que voltam depois de fechar/trocar de linha. */
+  private originalVersao = 0;
   private limpezaTimers: ReturnType<typeof setTimeout>[] = [];
   /** Mensagens que chegaram durante o fade e só aparecem depois do aviso. */
   private mensagensPendentes: ChatMensagem[] = [];
@@ -172,6 +185,7 @@ export class ChatService implements OnDestroy {
     this.erro.set('');
     this.presencas.set([]);
     this.erroPresenca.set('');
+    this.fecharOriginal();
     this.cancelarTimersLimpeza();
     this.carregarHistorico();
     this.conectar();
@@ -503,6 +517,38 @@ export class ChatService implements OnDestroy {
         this.restaurando.set(false);
       },
     });
+  }
+
+  /** Moderação (admin): busca o texto original de uma mensagem apagada para
+   *  o popup. O histórico público continua mostrando a frase de moderação. */
+  verOriginal(id: number): void {
+    if (!id) return;
+    const versao = ++this.originalVersao;
+    this.original.set(null);
+    this.erroOriginal.set('');
+    this.carregandoOriginal.set(true);
+    this.http.get<ChatMensagemOriginal>(`${this.baseUrl}/${id}/original`).subscribe({
+      next: (res) => {
+        if (versao !== this.originalVersao) return;
+        this.original.set(res ?? null);
+        this.carregandoOriginal.set(false);
+      },
+      error: (err: HttpErrorResponse) => {
+        if (versao !== this.originalVersao) return;
+        this.erroOriginal.set(err.status === 401 || err.status === 403
+          ? 'Somente administradores podem ver a mensagem apagada.'
+          : this.mensagemErro(err, 'Não foi possível carregar a mensagem original.'));
+        this.carregandoOriginal.set(false);
+      },
+    });
+  }
+
+  /** Fecha o popup e invalida a resposta que ainda estiver em voo. */
+  fecharOriginal(): void {
+    this.originalVersao++;
+    this.original.set(null);
+    this.erroOriginal.set('');
+    this.carregandoOriginal.set(false);
   }
 
   /** Moderação (admin): apaga fisicamente todas as mensagens e publica SSE. */
