@@ -268,8 +268,17 @@
 .tv-set:has(.qr-rail) {
   /* Mesma largura dos cards/EPG abaixo: ocupa 100% do palco, sem teto próprio. */
   max-width: none;
-  /* 4 colunas: QR esquerdo | vídeo | QR direito | chat ao vivo */
-  grid-template-columns: minmax(112px, 156px) minmax(0, 1fr) minmax(112px, 156px) minmax(200px, 280px);
+  /* 4 colunas: QR esquerdo | vídeo | QR direito | chat ao vivo.
+     Os QR e o chat usam clamp() com vw: encolhem junto com a janela em vez de
+     manter a largura fixa e espremer a TV. Assim, ao estreitar a janela, quem
+     diminui primeiro são os QR codes (e o chat) — a tela da TV preserva a
+     maior largura possível. Os máximos também caíram, liberando espaço para o
+     vídeo mesmo em telas largas. */
+  grid-template-columns:
+    clamp(60px, 8.5vw, 112px)
+    minmax(0, 1fr)
+    clamp(60px, 8.5vw, 112px)
+    clamp(150px, 18vw, 240px);
   column-gap: 0.75rem;
   justify-items: stretch;
 }
