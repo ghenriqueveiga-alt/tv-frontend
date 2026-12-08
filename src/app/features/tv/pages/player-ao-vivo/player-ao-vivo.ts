@@ -10,9 +10,6 @@ import { ServerTimeService } from '../../../../core/services/server-time.service
 import { Subscription, forkJoin } from 'rxjs';
 import { PropagandaService, PropagandaOutput, PropagandaPosicaoCode } from '../../services/propaganda.service';
 import { duracaoPacote, inicioSlot, limparCacheMultiEp, pacoteBloco } from '../../utils/multi-episodio';
-import { environment } from '../../../../../environments/environment';
-import { qrDataUrl as gerarQrDataUrl } from '../../../../core/utils/qr';
-import { pagarComCarteira } from '../../../../core/utils/carteira';
 import { TvChatComponent } from '../../components/chat/chat';
 import { CHAT_SALA_GERAL } from '../../services/chat.service';
 
@@ -33,15 +30,6 @@ interface AdWindow {
   winStart: number;
   winEnd: number;
   itens: PropagandaOutput[];
-}
-
-/** Moeda exibida nos QR codes laterais da TV. */
-interface DonationCoin {
-  key: string;
-  name: string;
-  symbol: string;
-  color: string;
-  address: string;
 }
 
 @Component({
@@ -125,23 +113,6 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
   private _lastPagina = -1;
   private _ultimaAssinaturaSala = '';
 
-  // ---- QR codes laterais (3 de cada lado da tela) ----
-  readonly qrDataUrl = gerarQrDataUrl;
-  readonly donationCoins: DonationCoin[] = [
-    { key: 'bitcoin', name: 'Bitcoin', symbol: '₿', color: '#f7931a', address: environment.donations.bitcoin },
-    { key: 'ethereum', name: 'Ethereum', symbol: 'Ξ', color: '#627eea', address: environment.donations.ethereum },
-    { key: 'binance', name: 'BNB Chain', symbol: 'B', color: '#f0b90b', address: environment.donations.binance },
-    { key: 'solana', name: 'Solana', symbol: 'S', color: '#9945ff', address: environment.donations.solana },
-    { key: 'polygon', name: 'Polygon', symbol: 'P', color: '#8247e5', address: environment.donations.polygon },
-    { key: 'monero', name: 'Monero', symbol: 'XMR', color: '#ff6600', address: environment.donations.monero },
-  ];
-  readonly qrEsquerda = this.donationCoins.slice(0, 3);
-  readonly qrDireita = this.donationCoins.slice(3);
-  readonly avisoCarteira = signal<string | null>(null);
-  readonly copiedAddress = signal<string | null>(null);
-  private avisoTimer: any = null;
-  private copyTimer: any = null;
-
   /**
    * Altura real da área do navegador. `dvh` resolve no Chromium, mas Some
    * builds do Firefox/Tor não o reconhecem e caem no aspect-ratio da tela —
@@ -149,54 +120,6 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
    */
   readonly alturaViewport = signal(typeof window === 'undefined' ? 0 : window.innerHeight);
   private readonly aoRedimensionar = () => this.alturaViewport.set(window.innerHeight);
-
-  enderecoCurto(coin: DonationCoin): string {
-    if (!coin.address) return 'CONFIGURAR';
-    return `${coin.address.slice(0, 6)}…${coin.address.slice(-4)}`;
-  }
-
-  /** Clique no QR: abre a carteira quando possível; senão copia o endereço. */
-  async aoClicarQr(coin: DonationCoin): Promise<void> {
-    if (!coin.address) {
-      this.mostrarAviso(`${coin.name} ainda não foi configurado.`);
-      return;
-    }
-    const resultado = await pagarComCarteira(coin.address, coin.key);
-    this.mostrarAviso(resultado.motivo);
-    if (!resultado.ok) this.copiarEndereco(coin);
-  }
-
-  copiarEndereco(coin: DonationCoin): void {
-    const texto = coin.address;
-    if (!texto) return;
-
-    if (navigator.clipboard?.writeText) {
-      navigator.clipboard.writeText(texto).catch(() => this.copiarFallback(texto));
-    } else {
-      this.copiarFallback(texto);
-    }
-
-    this.copiedAddress.set(coin.key);
-    if (this.copyTimer) clearTimeout(this.copyTimer);
-    this.copyTimer = setTimeout(() => this.copiedAddress.set(null), 2000);
-  }
-
-  private copiarFallback(texto: string): void {
-    const textarea = document.createElement('textarea');
-    textarea.value = texto;
-    textarea.style.position = 'fixed';
-    textarea.style.opacity = '0';
-    document.body.appendChild(textarea);
-    textarea.select();
-    try { document.execCommand('copy'); } catch { /* clipboard indisponível */ }
-    document.body.removeChild(textarea);
-  }
-
-  private mostrarAviso(mensagem: string): void {
-    this.avisoCarteira.set(mensagem);
-    if (this.avisoTimer) clearTimeout(this.avisoTimer);
-    this.avisoTimer = setTimeout(() => this.avisoCarteira.set(null), 5000);
-  }
 
   private nowDate(): Date {
     return this.serverTime.ready() ? this.serverTime.now() : new Date();
@@ -849,8 +772,6 @@ export class PlayerAoVivo implements OnInit, OnDestroy {
     if (this.fsAttemptTimer) clearTimeout(this.fsAttemptTimer);
     if (this.fsIdleTimer) clearTimeout(this.fsIdleTimer);
     if (this.touchIdleTimer) clearTimeout(this.touchIdleTimer);
-    if (this.avisoTimer) clearTimeout(this.avisoTimer);
-    if (this.copyTimer) clearTimeout(this.copyTimer);
   }
 
   onScreenPointerMove(event: PointerEvent): void {

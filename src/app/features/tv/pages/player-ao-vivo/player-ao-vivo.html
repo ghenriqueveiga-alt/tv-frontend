@@ -99,28 +99,8 @@
 
       <div class="tv-viewport">
       <!-- TV SET -->
-      <div class="tv-set">
+      <div class="tv-set tv-set-live">
         <div class="tv-bezel-top"></div>
-
-        <!-- 3 QR codes de cada lado, com a mesma altura da tela da televisão -->
-        <div class="qr-rail qr-rail-left" aria-label="Doações por cripto — esquerda">
-          @for (coin of qrEsquerda; track coin.key) {
-            <button type="button" class="qr-card" [style.--coin]="coin.color"
-                    (click)="aoClicarQr(coin)"
-                    [attr.title]="'Abrir carteira ou copiar endereço: ' + coin.name">
-              <span class="qr-coin">
-                <span class="qr-dot"></span>{{ coin.symbol }}
-                <span class="qr-coin-name">{{ coin.name }}</span>
-              </span>
-              @if (qrDataUrl(coin.address); as url) {
-                <img class="qr-img" [src]="url" [alt]="'QR code ' + coin.name" />
-              } @else {
-                <span class="qr-placeholder">{{ coin.address ? 'AGUARDE' : 'EM BREVE' }}</span>
-              }
-              <span class="qr-copy">{{ copiedAddress() === coin.key ? 'COPIADO!' : enderecoCurto(coin) }}</span>
-            </button>
-          }
-        </div>
 
         <div #playerWrap class="tv-screen select-none" (contextmenu)="$event.preventDefault()" (pointermove)="onScreenPointerMove($event)" (pointerleave)="onScreenPointerLeave($event)" (click)="onScreenClick($event)" [class.hide-cursor]="isFullscreen() && !showFsUi()">
 
@@ -224,27 +204,8 @@
         </div>
       </div>
 
-        <div class="qr-rail qr-rail-right" aria-label="Doações por cripto — direita">
-          @for (coin of qrDireita; track coin.key) {
-            <button type="button" class="qr-card" [style.--coin]="coin.color"
-                    (click)="aoClicarQr(coin)"
-                    [attr.title]="'Abrir carteira ou copiar endereço: ' + coin.name">
-              <span class="qr-coin">
-                <span class="qr-dot"></span>{{ coin.symbol }}
-                <span class="qr-coin-name">{{ coin.name }}</span>
-              </span>
-              @if (qrDataUrl(coin.address); as url) {
-                <img class="qr-img" [src]="url" [alt]="'QR code ' + coin.name" />
-              } @else {
-                <span class="qr-placeholder">{{ coin.address ? 'AGUARDE' : 'EM BREVE' }}</span>
-              }
-              <span class="qr-copy">{{ copiedAddress() === coin.key ? 'COPIADO!' : enderecoCurto(coin) }}</span>
-            </button>
-          }
-        </div>
-
-        <!-- Chat: quarta coluna, à direita dos QR codes (desktop). No celular
-             uma segunda instância aparece abaixo do título do anime. -->
+        <!-- Chat: à direita da tela (desktop). No celular uma segunda
+             instância aparece abaixo do título do anime. -->
         <app-tv-chat class="chat-desktop" [sala]="chatSala()" [titulo]="chatTitulo()" />
 
         <!-- Bezel inferior: fecha a moldura com a mesma altura do superior. -->
@@ -467,10 +428,6 @@
   }
 
   </div><!-- /tv-stage -->
-
-  @if (avisoCarteira()) {
-    <div class="metamask-toast" role="status">{{ avisoCarteira() }}</div>
-  }
 
   </div><!-- /ao-vivo-main -->
 </div>
